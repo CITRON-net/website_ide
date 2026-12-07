@@ -117,4 +117,5 @@ To check that the checks catch real mistakes, each fault below was planted in a 
 ## Keeping it true
 
 - Every pull request runs checks A to I in CI.
+- Every three months, [UPSTREAM.md](UPSTREAM.md) records whether musl or wasi-libc now provide any of these functions, so units can be removed when the C library catches up.
 - When a unit changes, add a test or cross-check line for the change, update this page, and repeat the fault injection for that unit.
