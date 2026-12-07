@@ -141,16 +141,16 @@ describe("overlay headers", () => {
     ]);
     const wrapper = text(files.get("c23-compat/include/string.h"));
     expect(wrapper).toContain("#include_next <string.h>");
-    expect(wrapper.indexOf("__citron_c23compat/a/string.h")).toBeLessThan(
-      wrapper.indexOf("__citron_c23compat/b/string.h"),
+    expect(wrapper.indexOf("__klisson_c23compat/a/string.h")).toBeLessThan(
+      wrapper.indexOf("__klisson_c23compat/b/string.h"),
     );
-    expect(text(files.get("c23-compat/include/__citron_c23compat/b/string.h"))).toBe("/* b */");
+    expect(text(files.get("c23-compat/include/__klisson_c23compat/b/string.h"))).toBe("/* b */");
   });
 
   it("only add declarations for C23 and later", () => {
     const files = overlayHeaders([fakeUnit("a", { extends: new Map([["time.h", ""]]) })]);
     expect(text(files.get("c23-compat/include/time.h"))).toMatch(
-      /#if defined\(__STDC_VERSION__\) && __STDC_VERSION__ >= 202311L\n#include <__citron_c23compat\/a\/time\.h>\n#endif/,
+      /#if defined\(__STDC_VERSION__\) && __STDC_VERSION__ >= 202311L\n#include <__klisson_c23compat\/a\/time\.h>\n#endif/,
     );
   });
 

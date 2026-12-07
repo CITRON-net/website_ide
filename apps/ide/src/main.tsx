@@ -4,7 +4,7 @@ import { App } from "./App";
 
 const container = document.getElementById("root");
 if (container === null) {
-  throw new Error("Citron IDE: the #root element is missing from index.html.");
+  throw new Error("Klisson IDE: the #root element is missing from index.html.");
 }
 
 createRoot(container).render(

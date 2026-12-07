@@ -10,7 +10,7 @@
  * implementations is wrong for that input.
  *
  * Needs a native compiler that accepts -std=c23 (Clang 18 or later; set
- * CITRON_NATIVE_CC to choose another). Exits with status 1 on any failure.
+ * KLISSON_NATIVE_CC to choose another). Exits with status 1 on any failure.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -22,7 +22,7 @@ import { runProgram } from "./toolchain.ts";
 import { loadUnits } from "./units.ts";
 
 const STRICT = ["-pedantic-errors", "-Wall", "-Wextra", "-Werror"];
-const nativeCompiler = process.env.CITRON_NATIVE_CC ?? "clang";
+const nativeCompiler = process.env.KLISSON_NATIVE_CC ?? "clang";
 
 const failures: string[] = [];
 const fail = (message: string): void => {
@@ -39,7 +39,9 @@ const firstLine = (command: string, args: string[]): string => {
 };
 const compilerVersion = firstLine(nativeCompiler, ["--version"]);
 if (compilerVersion === "") {
-  console.error(`No native C compiler "${nativeCompiler}": install Clang or set CITRON_NATIVE_CC.`);
+  console.error(
+    `No native C compiler "${nativeCompiler}": install Clang or set KLISSON_NATIVE_CC.`,
+  );
   process.exit(1);
 }
 const libcVersion = firstLine("getconf", ["GNU_LIBC_VERSION"]) || "unknown C library";

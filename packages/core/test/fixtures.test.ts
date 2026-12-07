@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { assembleProject, parseProjectManifest, serializeProjectManifest } from "../src/index";
 
 const FIXTURES = join(import.meta.dirname, "..", "fixtures", "projects");
-const MANIFEST = "citron-project.json";
+const MANIFEST = "klisson-project.json";
 
 function listFiles(directory: string): string[] {
   return readdirSync(directory, { recursive: true, withFileTypes: true })
@@ -74,6 +74,6 @@ describe("fixture bytes that a checkout or editor could alter", () => {
   it("keeps non-ASCII UTF-8 in the C main file", () => {
     const text = new TextDecoder().decode(readFixture(join(FIXTURES, "c17-multifile"), "main.c"));
 
-    expect(text).toContain("« Bonjour, citron ! »");
+    expect(text).toContain("« Bonjour, Klisson ! »");
   });
 });

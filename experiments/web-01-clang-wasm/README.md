@@ -1,6 +1,6 @@
 # WEB-01 experiment: Clang/LLD as WebAssembly in the browser
 
-**Status.** Experiment evidence for checklist task **WEB-01 — Evaluate browser-runnable compiler and linker** in the [Citron handbook](https://github.com/CITRON-net/project-info/blob/main/TODO.md). It is not a Citron feature, an IDE or a supported profile. The founder decides whether WEB-01 is done.
+**Status.** Experiment evidence for checklist task **WEB-01 — Evaluate browser-runnable compiler and linker** in the [Klisson handbook](https://github.com/CITRON-net/project-info/blob/main/TODO.md). It is not a Klisson feature, an IDE or a supported profile. The founder decides whether WEB-01 is done.
 
 **Result (2026-12-07).** In headless Chromium 158, Clang 21.1.4 and LLD (`wasm-ld`), both running as WebAssembly in a browser worker, compiled the two C17 translation units of [`fixtures/two-file-c17`](fixtures/two-file-c17) separately and linked them against wasi-libc. A separate, disposable worker then ran the program. Its output matched the expected text, which native GCC 13.3 (`-std=c17 -Wall -Wextra -pedantic`) also produces. All 9 browser checks below passed.
 
@@ -107,7 +107,7 @@ Run on 2026-12-07 with `pnpm build && pnpm standards` in Chromium 158 (exit stat
 | C11 | `<uchar.h>`, `aligned_alloc`, `timespec_get`, `quick_exit`, `_Atomic`, `_Thread_local` | `<threads.h>` declares functions that do not link (`thrd_create`), yet `__STDC_NO_THREADS__` is not defined. Annex K is absent, as `__STDC_LIB_EXT1__` correctly says |
 | C23 | `<stdckdint.h>` (from Clang), `INT_WIDTH`, `strdup`; `strndup`, `memccpy`, `gmtime_r` and `timegm` only with `#define _DEFAULT_SOURCE` | No `<stdbit.h>`; `printf("%b")` prints nothing; `strtol("0b101", 0, 0)` returns 0; no `memset_explicit`, `free_sized`, `memalignment` or `strfromd`; `__STDC_VERSION_STDIO_H__` not defined |
 
-**What this means for C17 and C23 at launch.** C17 works today, apart from the C89-era library gaps above, which also apply to C17. The C23 *language* works today. Full C23 *library* support needs either a wasi-libc that implements it, or small Citron-provided additions (for example a header-only `<stdbit.h>`, `memset_explicit` and `free_sized`, and the `%b` and `0b` conversions). That choice belongs to CORE-02 and REL-01. Every older edition can be offered per project with the same compiler, as long as the profile passes the exact `-std` value and strict mode.
+**What this means for C17 and C23 at launch.** C17 works today, apart from the C89-era library gaps above, which also apply to C17. The C23 *language* works today. Full C23 *library* support needs either a wasi-libc that implements it, or small Klisson-provided additions (for example a header-only `<stdbit.h>`, `memset_explicit` and `free_sized`, and the `%b` and `0b` conversions). That choice belongs to CORE-02 and REL-01. Every older edition can be offered per project with the same compiler, as long as the profile passes the exact `-std` value and strict mode.
 
 ## Licensing
 
@@ -146,7 +146,7 @@ Open questions for F-07: confirm the YoWASP licence with upstream, and decide wh
 
 **What would disprove it.** Any of these would send the evaluation back to the alternatives:
 
-- A Firefox or Safari version Citron must support cannot run the toolchain or the compiled programs.
+- A Firefox or Safari version Klisson must support cannot run the toolchain or the compiled programs.
 - The 17–27 MB compressed download takes too long on agreed classroom hardware and networks.
 - Compiler memory exceeds what a school laptop's browser tab can hold.
 - Upstream licence terms cannot be clarified.

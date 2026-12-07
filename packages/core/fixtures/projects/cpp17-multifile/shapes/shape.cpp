@@ -1,6 +1,6 @@
 #include "shape.hpp"
 
-namespace citron {
+namespace klisson {
 
 double total_area(const std::vector<Square>& squares) {
     double total = 0.0;
@@ -10,4 +10,4 @@ double total_area(const std::vector<Square>& squares) {
     return total;
 }
 
-}  // namespace citron
+}  // namespace klisson

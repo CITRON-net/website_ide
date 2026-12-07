@@ -1,5 +1,5 @@
 /* <stdbit.h> functions for the five standard unsigned integer types.
- * Part of Citron's C23 compatibility module, unit "stdbit".
+ * Part of Klisson's C23 compatibility module, unit "stdbit".
  *
  * SPDX-License-Identifier: MIT-0 */
 #include <limits.h>
@@ -12,7 +12,7 @@
 /* The type-generic builtins count within the argument's own width, without
  * promoting unsigned char or unsigned short to int. The second argument of
  * __builtin_clzg and __builtin_ctzg is the result for 0. */
-#define CITRON_STDBIT_DEFINE(suffix, type, width)                              \
+#define KLISSON_STDBIT_DEFINE(suffix, type, width)                              \
   unsigned int stdc_leading_zeros_##suffix(type value) {                       \
     return (unsigned int)__builtin_clzg(value, (int)(width));                  \
   }                                                                            \
@@ -63,8 +63,8 @@
     return (type)((type)1 << shift);                                           \
   }
 
-CITRON_STDBIT_DEFINE(uc, unsigned char, UCHAR_WIDTH)
-CITRON_STDBIT_DEFINE(us, unsigned short, USHRT_WIDTH)
-CITRON_STDBIT_DEFINE(ui, unsigned int, UINT_WIDTH)
-CITRON_STDBIT_DEFINE(ul, unsigned long, ULONG_WIDTH)
-CITRON_STDBIT_DEFINE(ull, unsigned long long, ULLONG_WIDTH)
+KLISSON_STDBIT_DEFINE(uc, unsigned char, UCHAR_WIDTH)
+KLISSON_STDBIT_DEFINE(us, unsigned short, USHRT_WIDTH)
+KLISSON_STDBIT_DEFINE(ui, unsigned int, UINT_WIDTH)
+KLISSON_STDBIT_DEFINE(ul, unsigned long, ULONG_WIDTH)
+KLISSON_STDBIT_DEFINE(ull, unsigned long long, ULLONG_WIDTH)

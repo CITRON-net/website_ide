@@ -1,4 +1,4 @@
-# @citron/c23-compat
+# @klisson/c23-compat
 
 C23 library functions that the browser C toolchain does not have yet, packaged so that each one can be removed on its own once the C library provides it.
 
@@ -42,7 +42,7 @@ For a program compiled with `-std=c23` or `-std=c2y`, and only then, the runtime
 ```text
 c23-compat/include/stdbit.h                          a new header, copied from units/stdbit/include
 c23-compat/include/string.h                          generated wrapper (below)
-c23-compat/include/__citron_c23compat/<unit>/string.h  one unit's additions to <string.h>
+c23-compat/include/__klisson_c23compat/<unit>/string.h  one unit's additions to <string.h>
 c23-compat/lib/libc23compat.a                        every unit's src/*.c, compiled
 ```
 
@@ -51,8 +51,8 @@ and two arguments: `-isystem c23-compat/include` on every compile step and `c23-
 ```c
 #include_next <string.h>          /* the C library's own header, unchanged */
 #if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 202311L
-#include <__citron_c23compat/memset_explicit/string.h>
-#include <__citron_c23compat/string-posix-names/string.h>
+#include <__klisson_c23compat/memset_explicit/string.h>
+#include <__klisson_c23compat/string-posix-names/string.h>
 #endif
 ```
 
@@ -68,7 +68,7 @@ Properties that `pnpm check` verifies on every run:
 
 ## Commands
 
-Run them in `packages/c23-compat`, or from the repository root with `pnpm --filter @citron/c23-compat <command>`.
+Run them in `packages/c23-compat`, or from the repository root with `pnpm --filter @klisson/c23-compat <command>`.
 
 | Command                                | What it does                                                                                       |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------- |
@@ -91,7 +91,7 @@ Run them in `packages/c23-compat`, or from the repository root with `pnpm --filt
 9. checks that the overlay's header text uses no name a program may define as a macro;
 10. compiles each of those headers twice, before and after every other standard header.
 
-`pnpm crosscheck` compiles each unit's `crosscheck.c` with the native compiler (`clang`, or `CITRON_NATIVE_CC`) and C library, runs it in UTC, then builds it for WebAssembly with the overlay in C23 and C2y, and requires identical output. CI runs it on Ubuntu 24.04 (Clang 18, glibc 2.39).
+`pnpm crosscheck` compiles each unit's `crosscheck.c` with the native compiler (`clang`, or `KLISSON_NATIVE_CC`) and C library, runs it in UTC, then builds it for WebAssembly with the overlay in C23 and C2y, and requires identical output. CI runs it on Ubuntu 24.04 (Clang 18, glibc 2.39).
 
 The probes use the same Clang, LLD and wasi-libc as the browser (`@yowasp/clang`, run by Node.js), and run programs under the IDE's WASI host (`@bjorn3/browser_wasi_shim`).
 
@@ -123,7 +123,7 @@ units/memset_explicit/
 2. Create `units/<id>/` with `unit.json` (including `identifiers`), the header additions or new header, the sources, `test.c` and `test.expected.txt`, and `crosscheck.c` where the native C library has the function. Copy an existing unit of the same kind. In `test.c`, assert each function's exact C23 type, as the other units do.
 3. Follow the rules:
    - Declare things only for C23 and later. The wrappers already do this for `extends/`; a new header in `include/` should `#error` below C23, as `stdbit.h` does.
-   - Use reserved names (`__citron_…`, `__CITRON_…`) for anything that is not part of the standard, and no parameter names in declarations.
+   - Use reserved names (`__klisson_…`, `__KLISSON_…`) for anything that is not part of the standard, and no parameter names in declarations.
    - Do not replace a function the C library already defines. That needs the REL-01b technique and review.
    - Do not define a header's `__STDC_VERSION_*_H__` macro unless the header is then complete.
    - Where C23 leaves behaviour undefined and the unit chooses something, write it in a comment and test it.
@@ -165,7 +165,7 @@ Programs need no change: they keep including the standard header and calling the
 When the last unit is gone, or the runtime no longer needs any of it:
 
 1. Remove the overlay from the runtime: the `standards`, `compileFlags` and `linkInputs` from `dist/manifest.json`, and the bundled `c23-compat/` files (WEB-02, WEB-05).
-2. Remove the CI steps `pnpm --filter @citron/c23-compat check` and `pnpm --filter @citron/c23-compat crosscheck` in `.github/workflows/ci.yml`.
+2. Remove the CI steps `pnpm --filter @klisson/c23-compat check` and `pnpm --filter @klisson/c23-compat crosscheck` in `.github/workflows/ci.yml`.
 3. Remove the `./packages/c23-compat` reference in the root `tsconfig.json`, the `packages/c23-compat/INVENTORY.md` line in `.prettierignore` and the row in the root README's workspace layout.
 4. Delete `packages/c23-compat/` and run `pnpm install` to drop its dependencies from `pnpm-lock.yaml`.
 5. Search the repository for `c23-compat` and `c23compat`; nothing should remain.
@@ -192,6 +192,6 @@ The overlay is 15 files, 28 KB uncompressed (the archive is 9.8 KB).
 
 ## Licence
 
-The files that end up inside compiled programs (everything in `units/`) are licensed under [MIT-0](units/LICENSE), so programs that learners build and share carry no conditions from Citron. The scripts that build and check the module are part of the Citron platform and follow the repository's licence, AGPL-3.0-or-later. The package's `license` field, `AGPL-3.0-or-later AND MIT-0`, records both.
+The files that end up inside compiled programs (everything in `units/`) are licensed under [MIT-0](units/LICENSE), so programs that learners build and share carry no conditions from Klisson. The scripts that build and check the module are part of the Klisson platform and follow the repository's licence, AGPL-3.0-or-later. The package's `license` field, `AGPL-3.0-or-later AND MIT-0`, records both.
 
 C23 references are to ISO/IEC 9899:2024. The implementation is original; no code was copied from other C libraries.

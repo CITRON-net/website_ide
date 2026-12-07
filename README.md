@@ -1,6 +1,6 @@
-# Citron browser IDE
+# Klisson browser IDE
 
-Citron is a planned, free C and C++ workspace that runs on your own computer. This repository holds the browser IDE and the portable TypeScript packages it shares with the desktop app and the Academy.
+Klisson is a planned, free C and C++ workspace that runs on your own computer. This repository holds the browser IDE and the portable TypeScript packages it shares with the desktop app and the Academy.
 
 **Current stage: workspace scaffold.** The app builds and opens a placeholder page. Editing, saving and running C or C++ are not available yet. The [project handbook](https://github.com/CITRON-net/project-info) records the product decisions, and its [implementation checklist](https://github.com/CITRON-net/project-info/blob/main/TODO.md) defines the tasks.
 
@@ -34,7 +34,7 @@ pnpm build   # production build in apps/ide/dist
 
 GitHub Actions runs all of them on every pull request and on pushes to `main`. A failure in any of them fails the check.
 
-The first `pnpm test:e2e` on a machine needs a browser: run `pnpm --filter @citron/ide exec playwright install chromium`. The smoke test covers Chromium only until the browser target matrix is agreed (F-03).
+The first `pnpm test:e2e` on a machine needs a browser: run `pnpm --filter @klisson/ide exec playwright install chromium`. The smoke test covers Chromium only until the browser target matrix is agreed (F-03).
 
 ## Workspace layout
 
@@ -56,4 +56,4 @@ Follow the handbook's [incremental development policy](https://github.com/CITRON
 
 ## Licence
 
-This repository is licensed under the GNU Affero General Public License, version 3 or any later version (AGPL-3.0-or-later). See [LICENSE](LICENSE). Contributions are accepted under the same licence. The handbook explains [what each Citron licence covers and how to ask for commercial permissions](https://github.com/CITRON-net/project-info/blob/main/docs/source-and-permissions.md).
+This repository is licensed under the GNU Affero General Public License, version 3 or any later version (AGPL-3.0-or-later). See [LICENSE](LICENSE). Contributions are accepted under the same licence. The handbook explains [what each Klisson licence covers and how to ask for commercial permissions](https://github.com/CITRON-net/project-info/blob/main/docs/source-and-permissions.md).
