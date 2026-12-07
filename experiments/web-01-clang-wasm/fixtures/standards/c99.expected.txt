@@ -1,0 +1,5 @@
+__STDC_VERSION__ = 199901
+main: ok=1 big=9007199254740993 exact=-42
+p=(1,2) literal[2]=30 sum=30 bag[3]=16
+snprintf needed 31, kept "a string longer", sizeof(int64_t)=8
+0x1.8p1 = 3
