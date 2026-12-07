@@ -39,7 +39,10 @@ const classify = (outcome) => {
     const failed = outcome.steps.find((s) => !s.ok);
     return failed?.command.includes("-c") ? "error" : "link error";
   }
-  if (outcome.phase === "exited" || outcome.phase === "trapped") {
+  // A program that compiled but trapped or exited non-zero is not a passing probe.
+  if (outcome.phase === "trapped") return "trapped";
+  if (outcome.phase === "exited" && outcome.exitCode !== 0) return `exit ${outcome.exitCode}`;
+  if (outcome.phase === "exited") {
     return /(warning|error):/.test(diagnostics(outcome)) ? "warning" : "ok";
   }
   return outcome.phase;
@@ -83,10 +86,7 @@ for (const [name, files] of Object.entries(editions)) {
     const pair = [];
     for (const strict of [false, true]) {
       const outcome = await run(files, standard, strict);
-      let verdict = classify(outcome);
-      if (verdict === "ok" || verdict === "warning") {
-        if (outcome.exitCode !== 0) verdict = `exit ${outcome.exitCode}`;
-      }
+      const verdict = classify(outcome);
       if (standard === name) {
         if (outcome.stdout !== expected[name] || verdict !== "ok") {
           failures.push(`${name} program in its own edition (${strict ? "strict" : "lenient"}): ${verdict} ${JSON.stringify(outcome.stdout)}`);

@@ -106,10 +106,12 @@ Compiled, linked and run in the listed edition without `-pedantic-errors`. When 
 | <stdbit.h> | c23 | error | fatal error: 'stdbit.h' file not found |
 | printf %b | c23 | differs | exit 0; "" |
 | strtol binary prefix | c23 | differs | exit 0; "0" |
-| strdup/strndup | c23 | works with _DEFAULT_SOURCE | without it: error: use of undeclared identifier 'strndup'; did you mean 'strdup'?; with _DEFAULT_SOURCE: exit 0; "cit" |
+| strdup | c23 | works | exit 0; "citron" |
+| strndup | c23 | works with _DEFAULT_SOURCE | without it: error: use of undeclared identifier 'strndup'; did you mean 'strdup'?; with _DEFAULT_SOURCE: exit 0; "cit" |
 | memccpy | c23 | works with _DEFAULT_SOURCE | without it: error: use of undeclared identifier 'memccpy'; did you mean 'memcpy'?; with _DEFAULT_SOURCE: exit 0; "ab;" |
 | memset_explicit | c23 | error | error: use of undeclared identifier 'memset_explicit' |
-| timegm / gmtime_r | c23 | works with _DEFAULT_SOURCE | without it: error: use of undeclared identifier 'gmtime_r'; did you mean 'gmtime'?; with _DEFAULT_SOURCE: exit 0; "86400" |
+| gmtime_r | c23 | works with _DEFAULT_SOURCE | without it: error: use of undeclared identifier 'gmtime_r'; did you mean 'gmtime'?; with _DEFAULT_SOURCE: exit 0; "1" |
+| timegm | c23 | works with _DEFAULT_SOURCE | without it: error: use of undeclared identifier 'timegm'; did you mean 'time_t'?; with _DEFAULT_SOURCE: exit 0; "86400" |
 | free_sized | c23 | error | error: use of undeclared identifier 'free_sized' |
 | memalignment | c23 | error | error: use of undeclared identifier 'memalignment' |
 | strfromd | c23 | error | error: use of undeclared identifier 'strfromd' |
