@@ -1,2 +1,5 @@
 # Keep LF line endings in every checkout so formatting checks agree across operating systems.
 * text=auto eol=lf
+
+# Round-trip fixtures must keep their exact bytes (CRLF, byte-order mark, no final newline).
+packages/core/fixtures/** -text

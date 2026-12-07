@@ -41,6 +41,7 @@ The first `pnpm test:e2e` on a machine needs a browser: run `pnpm --filter @citr
 | Path            | Contents                                                                     |
 | --------------- | ---------------------------------------------------------------------------- |
 | `apps/ide`      | Browser IDE application (React, Vite, TypeScript)                            |
+| `packages/core` | Portable project model: stable project and file IDs, manifest format         |
 | `packages/*`    | Portable shared packages, added as tasks need them                           |
 | `experiments/*` | Frozen evaluation records (WEB-01), each with its own toolchain and lockfile |
 

@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import {
+  createFileId,
+  createProjectId,
+  isFileId,
+  isProjectId,
+  type RandomSource,
+} from "../src/index";
+
+/** Fills each request with 0x00, 0x01, 0x02, ... so generated IDs are predictable. */
+const countingSource: RandomSource = {
+  getRandomValues(array) {
+    array.forEach((_, index) => {
+      array[index] = index;
+    });
+    return array;
+  },
+};
+
+describe("project and file IDs", () => {
+  it("encode 128 random bits as lowercase hexadecimal after a kind prefix", () => {
+    expect(createProjectId(countingSource)).toBe("prj_000102030405060708090a0b0c0d0e0f");
+    expect(createFileId(countingSource)).toBe("fil_000102030405060708090a0b0c0d0e0f");
+  });
+
+  it("accept the platform's Web Crypto as the random source", () => {
+    const random: RandomSource = globalThis.crypto;
+    const first = createFileId(random);
+    const second = createFileId(random);
+
+    expect(isFileId(first)).toBe(true);
+    expect(isProjectId(createProjectId(random))).toBe(true);
+    expect(first).not.toBe(second);
+  });
+
+  it("keep project and file IDs distinct", () => {
+    const projectId = createProjectId(countingSource);
+    const fileId = createFileId(countingSource);
+
+    expect(isFileId(projectId)).toBe(false);
+    expect(isProjectId(fileId)).toBe(false);
+  });
+
+  it.each([
+    ["uppercase hexadecimal", "fil_000102030405060708090A0B0C0D0E0F"],
+    ["too short", "fil_000102030405060708090a0b0c0d0e"],
+    ["too long", "fil_000102030405060708090a0b0c0d0e0f00"],
+    ["no prefix", "000102030405060708090a0b0c0d0e0f"],
+    ["surrounding whitespace", " fil_000102030405060708090a0b0c0d0e0f"],
+    ["a trailing newline", "fil_000102030405060708090a0b0c0d0e0f\n"],
+    ["not a string", 42],
+  ])("reject a file ID with %s", (_, value) => {
+    expect(isFileId(value)).toBe(false);
+  });
+});

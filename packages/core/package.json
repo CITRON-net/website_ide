@@ -1,0 +1,17 @@
+{
+  "name": "@citron/core",
+  "private": true,
+  "description": "Portable Citron contracts shared by the browser IDE, the desktop app and the Academy",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
