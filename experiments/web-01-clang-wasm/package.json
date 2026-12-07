@@ -1,0 +1,27 @@
+{
+  "name": "@citron/web-01-clang-wasm",
+  "version": "0.0.0",
+  "private": true,
+  "description": "WEB-01 experiment: Clang/LLD as WebAssembly compiles, links and runs a two-file C17 program in browser workers.",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@bjorn3/browser_wasi_shim": "0.4.2",
+    "@yowasp/clang": "21.1.4-3"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  }
+}

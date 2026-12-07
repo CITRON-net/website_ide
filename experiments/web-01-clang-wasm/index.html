@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WEB-01 experiment: C17 in the browser</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body data-state="idle">
+    <main>
+      <h1>WEB-01 experiment: compile, link and run C17 in the browser</h1>
+      <p>
+        Experiment, not the Citron IDE. Clang and LLD run as WebAssembly in a worker on this
+        device; the program then runs in a separate worker with no file, network or host access.
+        The first run downloads about 100&nbsp;MB of toolchain.
+      </p>
+
+      <section aria-labelledby="files-heading">
+        <h2 id="files-heading">Project files (C17)</h2>
+        <div class="files">
+          <div>
+            <label for="file-main.c">main.c</label>
+            <textarea id="file-main.c" spellcheck="false" wrap="off" rows="20"></textarea>
+          </div>
+          <div>
+            <label for="file-greet.c">greet.c</label>
+            <textarea id="file-greet.c" spellcheck="false" wrap="off" rows="20"></textarea>
+          </div>
+          <div>
+            <label for="file-greet.h">greet.h</label>
+            <textarea id="file-greet.h" spellcheck="false" wrap="off" rows="20"></textarea>
+          </div>
+        </div>
+      </section>
+
+      <p class="actions">
+        <button id="run" type="button">Compile and run</button>
+        <span id="status" role="status">Idle. The compiler downloads on the first run.</span>
+      </p>
+
+      <section aria-labelledby="compiler-heading">
+        <h2 id="compiler-heading">Compiler log</h2>
+        <pre id="compiler-log" tabindex="0"></pre>
+      </section>
+
+      <section aria-labelledby="output-heading">
+        <h2 id="output-heading">Program output</h2>
+        <p id="exit"></p>
+        <h3>stdout</h3>
+        <pre id="stdout" tabindex="0"></pre>
+        <h3>stderr</h3>
+        <pre id="stderr" tabindex="0"></pre>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

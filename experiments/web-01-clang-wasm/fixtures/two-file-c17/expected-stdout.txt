@@ -1,0 +1,5 @@
+Bonjour, Citron!
+length = 16
+sum_squares(10) = 385
+TYPE_NAME(1.5) = double
+__STDC_VERSION__ = 201710
