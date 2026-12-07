@@ -8,9 +8,19 @@
 /** Flat file name to UTF-8 source text, e.g. { "main.c": "..." }. */
 export type SourceFiles = Readonly<Record<string, string>>;
 
+/**
+ * ISO C editions the experiment accepts, as Clang spells them: iso9899:199409
+ * is C95 (C90 + Amendment 1) and c2y is the next standard's working draft.
+ */
+export const C_STANDARDS = ["c89", "iso9899:199409", "c99", "c11", "c17", "c23", "c2y"] as const;
+export type CStandard = (typeof C_STANDARDS)[number];
+
 export interface CompileRequest {
   readonly kind: "compile";
   readonly files: SourceFiles;
+  readonly standard: CStandard;
+  /** Adds -pedantic-errors: anything outside the selected edition is an error. */
+  readonly strict: boolean;
 }
 
 /** One clang invocation (compile or link) and what it printed on stderr. */

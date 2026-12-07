@@ -5,7 +5,16 @@
 import greetC from "../fixtures/two-file-c17/greet.c?raw";
 import greetH from "../fixtures/two-file-c17/greet.h?raw";
 import mainC from "../fixtures/two-file-c17/main.c?raw";
-import type { CompileRequest, CompilerMessage, RunRequest, RunnerMessage, SourceFiles, ToolStep } from "./protocol";
+import {
+  C_STANDARDS,
+  type CompileRequest,
+  type CompilerMessage,
+  type CStandard,
+  type RunRequest,
+  type RunnerMessage,
+  type SourceFiles,
+  type ToolStep,
+} from "./protocol";
 
 const FILES = { "main.c": mainC, "greet.c": greetC, "greet.h": greetH } as const;
 type FileName = keyof typeof FILES;
@@ -33,13 +42,20 @@ export type Outcome =
     }
   | { phase: "compile-timeout" | "run-timeout" | "internal-error"; message: string; wallMs: number };
 
+export interface Profile {
+  readonly standard: CStandard;
+  readonly strict: boolean;
+}
+
 declare global {
   interface Window {
-    /** Read by scripts/smoke.mjs; not an API. */
-    web01: { outcomes: Outcome[] };
+    /** Used by scripts/smoke.mjs and scripts/standards.mjs; not an API. */
+    web01: {
+      outcomes: Outcome[];
+      compileAndRun: (files: SourceFiles, profile: Profile) => Promise<Outcome>;
+    };
   }
 }
-window.web01 = { outcomes: [] };
 
 const byId = <T extends HTMLElement>(id: string): T => {
   const element = document.getElementById(id);
@@ -52,6 +68,8 @@ const compilerLog = byId<HTMLPreElement>("compiler-log");
 const stdoutView = byId<HTMLPreElement>("stdout");
 const stderrView = byId<HTMLPreElement>("stderr");
 const exitView = byId<HTMLParagraphElement>("exit");
+const standardPicker = byId<HTMLSelectElement>("standard");
+const strictToggle = byId<HTMLInputElement>("strict");
 const editors = Object.fromEntries(
   (Object.keys(FILES) as FileName[]).map((name) => {
     const editor = byId<HTMLTextAreaElement>(`file-${name}`);
@@ -110,7 +128,7 @@ function showSteps(steps: readonly ToolStep[]): void {
     .join("\n\n");
 }
 
-async function compileAndRun(files: SourceFiles): Promise<Outcome> {
+async function compileAndRun(files: SourceFiles, profile: Profile): Promise<Outcome> {
   const started = performance.now();
   const wall = () => performance.now() - started;
 
@@ -125,7 +143,7 @@ async function compileAndRun(files: SourceFiles): Promise<Outcome> {
 
   const compiled = await exchange<CompilerMessage>(
     worker,
-    { kind: "compile", files },
+    { kind: "compile", files, standard: profile.standard, strict: profile.strict },
     [],
     compilerWarm ? WARM_COMPILE_DEADLINE_MS : COLD_COMPILE_DEADLINE_MS,
     (data) => {
@@ -194,18 +212,28 @@ function describe(outcome: Outcome): string {
   }
 }
 
+window.web01 = { outcomes: [], compileAndRun };
+
+const selectedStandard = (): CStandard => {
+  const value = standardPicker.value;
+  const known = C_STANDARDS.find((standard) => standard === value);
+  if (!known) throw new Error(`Unknown standard ${value}`);
+  return known;
+};
+
 runButton.addEventListener("click", () => {
   // Snapshot before any await: edits made during the build do not affect it.
   const files = Object.fromEntries(
     (Object.keys(editors) as FileName[]).map((name) => [name, editors[name].value]),
   ) as SourceFiles;
+  const profile: Profile = { standard: selectedStandard(), strict: strictToggle.checked };
   runButton.disabled = true;
   compilerLog.textContent = "";
   stdoutView.textContent = "";
   stderrView.textContent = "";
   exitView.textContent = "";
 
-  void compileAndRun(files).then((outcome) => {
+  void compileAndRun(files, profile).then((outcome) => {
     window.web01.outcomes.push(outcome);
     if (outcome.phase === "exited" || outcome.phase === "trapped") {
       stdoutView.textContent = outcome.stdout;

@@ -1,0 +1,9 @@
+__STDC_VERSION__ = 202311
+bool keyword: flag=1, _Generic(true) is bool
+nullptr: 1, auto: 1000000, typeof/constexpr: 42
+binary literal: 170, _BitInt(24) max: 16777215, empty init: 0
+enum : unsigned char -> sizeof = 1, low/high
+[[nodiscard]] twice(21) = 42
+ckd_add(INT_MAX, 1) overflow = 1
+#embed: 7 bytes, starts with Cit
+preprocessor: #elifdef

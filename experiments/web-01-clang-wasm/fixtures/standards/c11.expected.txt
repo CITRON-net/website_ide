@@ -1,0 +1,9 @@
+__STDC_VERSION__ = 201112
+_Generic: int float double char *
+anonymous members: area = 12
+alignas(16) buffer aligned: 1
+alignof(double) >= alignof(char): 1
+u"\u00e9"[0] = 233, U"\U0001F34B"[0] = 0x1f34b, strlen(u8"\u00e9") = 2
+atomic counter = 5
+aligned_alloc(64) aligned: 1
+timespec_get(TIME_UTC) ok: 1

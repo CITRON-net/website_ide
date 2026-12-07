@@ -18,6 +18,13 @@ label {
   font-family: ui-monospace, monospace;
   font-weight: 600;
 }
+.actions label {
+  display: inline;
+  font-family: inherit;
+}
+.actions label.inline {
+  font-weight: normal;
+}
 textarea,
 pre {
   box-sizing: border-box;
@@ -37,7 +44,8 @@ pre {
   align-items: center;
   flex-wrap: wrap;
 }
-button {
+button,
+select {
   font: inherit;
   padding: 0.5rem 1.25rem;
 }

@@ -16,7 +16,7 @@
       </p>
 
       <section aria-labelledby="files-heading">
-        <h2 id="files-heading">Project files (C17)</h2>
+        <h2 id="files-heading">Project files</h2>
         <div class="files">
           <div>
             <label for="file-main.c">main.c</label>
@@ -34,6 +34,20 @@
       </section>
 
       <p class="actions">
+        <label for="standard">C standard</label>
+        <select id="standard">
+          <option value="c89">C89/C90</option>
+          <option value="iso9899:199409">C95 (C90 + Amendment 1)</option>
+          <option value="c99">C99</option>
+          <option value="c11">C11</option>
+          <option value="c17" selected>C17</option>
+          <option value="c23">C23</option>
+          <option value="c2y">C2y (draft)</option>
+        </select>
+        <span>
+          <input id="strict" type="checkbox" />
+          <label for="strict" class="inline">Strict ISO (<code>-pedantic-errors</code>)</label>
+        </span>
         <button id="run" type="button">Compile and run</button>
         <span id="status" role="status">Idle. The compiler downloads on the first run.</span>
       </p>

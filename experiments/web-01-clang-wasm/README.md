@@ -6,12 +6,12 @@
 
 ## What the page does
 
-1. The page captures the three files (`main.c`, `greet.c`, `greet.h`) before anything else happens.
+1. The page captures the three files (`main.c`, `greet.c`, `greet.h`) and the selected profile before anything else happens. The profile is a C standard (C89, C95, C99, C11, C17 by default, C23 or the C2y draft) and an optional strict ISO mode that adds `-pedantic-errors`. The worker rejects any other `-std` value.
 2. **Compiler worker** (`src/compiler.worker.ts`): on first use it downloads and compiles the toolchain ([@yowasp/clang](https://www.npmjs.com/package/@yowasp/clang)), then runs one `clang -c` per `.c` file and one `clang` link step that drives `wasm-ld`. It keeps the toolchain for later builds, but each build starts from a fresh virtual file tree.
 3. **Runner worker** (`src/runner.worker.ts`): a new worker for every run. It instantiates the program with `wasi_snapshot_preview1` from [@bjorn3/browser_wasi_shim](https://www.npmjs.com/package/@bjorn3/browser_wasi_shim) and nothing else: stdin is empty, stdout and stderr are captured separately (64 KiB each), and the program gets no preopened directory. The page terminates the worker after the program ends or after 5 s.
 4. Output is shown as text only. The production build sets a Content Security Policy that allows `'wasm-unsafe-eval'` but not JavaScript `eval`, inline scripts or other origins.
 
-Exact commands, as recorded by the smoke test:
+Exact commands, as recorded by the smoke test (default profile: C17, not strict):
 
 ```sh
 clang --target=wasm32-wasip1 -std=c17 -O0 -Wall -Wextra -fno-color-diagnostics -c greet.c -o greet.o
@@ -31,6 +31,7 @@ pnpm install --frozen-lockfile
 pnpm exec playwright install chromium   # skip if Chromium for Playwright 1.63.0 is already installed
 pnpm build                              # strict typecheck, then Vite production build
 pnpm smoke                              # serves dist/ and runs the checks in headless Chromium; prints JSON
+pnpm standards > c-standards-report.md  # C89 to C2y matrix in headless Chromium (about 1 minute)
 pnpm dev                                # manual check: open the printed URL and press "Compile and run"
 ```
 
@@ -85,6 +86,29 @@ f544dc9cc46f88a0f22d1b839a4fb0853dce2d6e231d880bd19754c59a5a234d  llvm.core4.was
 
 Timings from the smoke run, from localhost with no network delay, so they **do not represent a classroom**: across five runs, toolchain fetch and compile took 2.5–2.7 s; the first compile step about 0.3 s; later compile and link steps 35–130 ms each; a warm build and run of the two-file program 0.22–0.27 s in total; the program itself 1–6 ms. WEB-13 owns real measurements on named classroom hardware and networks.
 
+## C standards (C89 to C23)
+
+Run on 2026-12-07 with `pnpm build && pnpm standards` in Chromium 158 (exit status 0: every sanity check passed). The full generated tables are in [c-standards-report.md](c-standards-report.md). The cases are in [`scripts/c-standard-cases.mjs`](scripts/c-standard-cases.mjs) and the edition programs in [`fixtures/standards`](fixtures/standards).
+
+**Language: every edition compiles and runs.** Clang 21.1.4 accepts C89, C95, C99, C11, C17, C23 and the C2y draft, with `__STDC_VERSION__` respectively undefined, `199409`, `199901`, `201112`, `201710`, `202311` and `202400`. A program written for each of C89, C99, C11, C17 and C23 compiles with no diagnostic under `-pedantic-errors` in its own edition, links and prints its expected output. Native GCC 13.3 and Clang 18.1 print the same for the C89, C99 and C11 programs. The C23 output was checked by hand, because neither native compiler here supports `constexpr` and `#embed`.
+
+**C23 language: all 16 C23 features tested work** in strict C23 mode: `bool`/`true`/`false` and `nullptr` keywords, `constexpr`, `typeof`, `auto` type inference, `[[attributes]]`, `static_assert` without a message, binary literals, digit separators, `_BitInt`, enums with a fixed underlying type, empty initializers `{}`, `#embed`, `#elifdef`, `unreachable()` and labels before declarations. The two C23 removals behave as the standard says: K&R definitions and calling `f()` with arguments compile with a warning up to C17 and fail in C23. From the C2y draft, `_Countof` and `0o` octal literals work. `if (int x = …; x)` does not yet work in Clang 21.
+
+**Strict mode matters for "choose your standard".** Without `-pedantic-errors`, an older standard silently accepts many newer features. In C17, for example, `[[nodiscard]]`, binary literals, enums with a fixed type and `{}` initializers compile with no diagnostic at all. In C89, `long long`, designated initializers and variable-length arrays compile with no diagnostic. With `-pedantic-errors`, each is rejected with a message naming the edition that added it (for example `binary integer literals are a C23 extension`). Strict C17 also rejects `int f();` (valid but obsolescent), because `-Wstrict-prototypes` is part of `-pedantic`.
+
+**Moving up can break programs.** The C11 program compiles in C23 only with a warning, and fails in strict C23, because C23 changed `u8"…"` literals to `unsigned char` arrays.
+
+**C library: older editions mostly work; C23 additions mostly missing.** wasi-libc (revision `93bd1f60`, musl-based) is the limit, not the compiler. The headers in the newer `@yowasp/clang` 22.0.0 snapshot have the same C23 gaps (checked: no `<stdbit.h>`, `memset_explicit`, `free_sized`, `strfromd` or `__STDC_VERSION_STDIO_H__`).
+
+| Edition | Works | Fails or differs |
+| --- | --- | --- |
+| C89/C95 | `time`, `localtime`, `rand`, `getenv` (empty environment), `setlocale`, `<iso646.h>`, `<wctype.h>`; `assert` failure prints its message, then traps | `clock()` links only with `-D_WASI_EMULATED_PROCESS_CLOCKS -lwasi-emulated-process-clocks`; `setjmp`/`longjmp` needs Wasm exception handling (`-mllvm -wasm-enable-sjlj`, not tried); `signal` needs `-D_WASI_EMULATED_SIGNAL`; `printf("%Lf")` traps unless linked with `-lc-printscan-long-double`; `system` and `tmpfile` do not exist; `fopen` fails without a virtual folder (WEB-09) |
+| C99 | `<complex.h>`, `<tgmath.h>`, `<fenv.h>`, `<inttypes.h>`, `<wchar.h>`, `printf("%a")`, `fma`/`round`/`cbrt` | — |
+| C11 | `<uchar.h>`, `aligned_alloc`, `timespec_get`, `quick_exit`, `_Atomic`, `_Thread_local` | `<threads.h>` declares functions that do not link (`thrd_create`), yet `__STDC_NO_THREADS__` is not defined. Annex K is absent, as `__STDC_LIB_EXT1__` correctly says |
+| C23 | `<stdckdint.h>` (from Clang), `INT_WIDTH`; `strdup`/`strndup`, `memccpy`, `gmtime_r`/`timegm` only with `#define _DEFAULT_SOURCE` | No `<stdbit.h>`; `printf("%b")` prints nothing; `strtol("0b101", 0, 0)` returns 0; no `memset_explicit`, `free_sized`, `memalignment` or `strfromd`; `__STDC_VERSION_STDIO_H__` not defined |
+
+**What this means for C17 and C23 at launch.** C17 works today, apart from the C89-era library gaps above, which also apply to C17. The C23 *language* works today. Full C23 *library* support needs either a wasi-libc that implements it, or small Citron-provided additions (for example a header-only `<stdbit.h>`, `memset_explicit` and `free_sized`, and the `%b` and `0b` conversions). That choice belongs to CORE-02 and REL-01. Every older edition can be offered per project with the same compiler, as long as the profile passes the exact `-std` value and strict mode.
+
 ## Licensing
 
 Nothing in this folder vendors binaries; pnpm downloads them. A deployed build would redistribute the items marked "shipped", so their notices must ship with it (F-07, WEB-02). Citron's own licence is still an open decision (F-08).
@@ -109,6 +133,7 @@ Open questions for F-07: confirm the YoWASP licence with upstream, and decide wh
 - **Compiler memory is not bounded by this page.** YoWASP links Clang with a 4 GiB memory ceiling. Memory was not measured (WEB-12).
 - **The program has no input and no files.** stdin is empty and there is no virtual directory. WEB-07 (stdin and streams) and WEB-09 (capabilities and virtual files) own these. The 5 s deadline is a safety backstop, not WEB-08's Stop button and limits.
 - **Diagnostics are raw text.** Mapping them to editor ranges is CORE-04.
+- **Standards are a `-std` allow-list, not profiles.** GNU dialects (`gnu17`, …), per-standard library flags and saved project profiles are CORE-02's work; REL-01 publishes the supported matrix.
 - **No bundle manifest or cache.** pnpm's lockfile integrity is the only verification. A digest-checked, versioned bundle is WEB-02; caching and offline use are WEB-04 and WEB-13.
 - **C++ was not tried.** `libc++` is in the sysroot, but C++17 is WEB-11.
 - **No cross-origin isolation needed.** Nothing uses `SharedArrayBuffer`, so no COOP/COEP headers are required for this path. Interactive `scanf` would need them or another bridge (WEB-07).

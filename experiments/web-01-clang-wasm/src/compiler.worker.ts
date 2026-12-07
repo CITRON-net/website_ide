@@ -6,17 +6,25 @@
  * The page terminates this worker if it misses its deadline.
  */
 import { Exit, commands, type Tree } from "@yowasp/clang";
-import { BoundedText, type CompileRequest, type CompilerMessage, type ToolStep } from "./protocol";
+import {
+  BoundedText,
+  C_STANDARDS,
+  type CompileRequest,
+  type CompilerMessage,
+  type CStandard,
+  type ToolStep,
+} from "./protocol";
 
 /** Explicit profile: never rely on the compiler's default dialect or target. */
-const COMPILE_FLAGS = [
+const compileFlags = (standard: CStandard, strict: boolean): string[] => [
   "--target=wasm32-wasip1",
-  "-std=c17",
+  `-std=${standard}`,
   "-O0",
   "-Wall",
   "-Wextra",
+  ...(strict ? ["-pedantic-errors"] : []),
   "-fno-color-diagnostics",
-] as const;
+];
 
 const LINK_FLAGS = [
   "--target=wasm32-wasip1",
@@ -77,6 +85,10 @@ async function compile(request: CompileRequest): Promise<CompilerMessage> {
   if (bad.length > 0) {
     return { kind: "internal-error", message: `Rejected file names: ${bad.join(", ")}` };
   }
+  if (!(C_STANDARDS as readonly string[]).includes(request.standard)) {
+    return { kind: "internal-error", message: `Unsupported standard: ${String(request.standard)}` };
+  }
+  const flags = compileFlags(request.standard, request.strict === true);
   const sources = names.filter((name) => name.endsWith(".c"));
   if (sources.length === 0) {
     return { kind: "internal-error", message: "No .c file to compile." };
@@ -92,7 +104,7 @@ async function compile(request: CompileRequest): Promise<CompilerMessage> {
   for (const source of sources) {
     const object = source.replace(/\.c$/, ".o");
     const { step, files } = await runStep(
-      [...COMPILE_FLAGS, "-c", source, "-o", object],
+      [...flags, "-c", source, "-o", object],
       inputs,
     );
     const bytes = files[object];
