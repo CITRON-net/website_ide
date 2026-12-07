@@ -2,8 +2,9 @@
 // agree. `pnpm check` runs the toolchain checks.
 import { describe, expect, it } from "vitest";
 import { INVENTORY } from "../inventory.ts";
+import { identifiersIn, isReserved } from "../scripts/names.ts";
 import { overlayHeaders } from "../scripts/overlay.ts";
-import { loadUnits, type Unit } from "../scripts/units.ts";
+import { expandBraces, loadUnits, type Unit } from "../scripts/units.ts";
 
 const units = loadUnits();
 const items = new Map(INVENTORY.map((item) => [item.id, item]));
@@ -15,11 +16,14 @@ const fakeUnit = (id: string, parts: Partial<Unit>): Unit => ({
   title: id,
   reference: "test",
   provides: ["test"],
+  identifiers: ["test"],
   headers: new Map(),
   extends: new Map(),
   sources: new Map(),
   test: { source: "", expected: "" },
   failTests: new Map(),
+  asmTests: new Map(),
+  crossCheck: null,
   ...parts,
 });
 
@@ -60,16 +64,72 @@ describe("units", () => {
     }
   });
 
-  it("mark every file that ends up in programs as MIT-0", () => {
+  it("mark every C file as MIT-0", () => {
     for (const unit of units) {
       for (const source of [
         ...unit.headers.values(),
         ...unit.extends.values(),
         ...unit.sources.values(),
+        unit.test.source,
+        ...[...unit.failTests.values()].map((test) => test.source),
+        ...[...unit.asmTests.values()].map((test) => test.source),
+        unit.crossCheck ?? "/* SPDX-License-Identifier: MIT-0 */",
       ]) {
         expect(source, unit.id).toContain("SPDX-License-Identifier: MIT-0");
       }
     }
+  });
+
+  it("each have a cross-check against another C library, or a reason why not", () => {
+    for (const unit of units) {
+      expect(unit.crossCheck !== null || (unit.crossCheckSkipped ?? "").length > 0, unit.id).toBe(
+        true,
+      );
+    }
+  });
+
+  it("list identifiers that are not reserved, since reserved ones need no listing", () => {
+    for (const unit of units) {
+      expect(unit.identifiers.filter(isReserved), unit.id).toEqual([]);
+    }
+  });
+});
+
+describe("names", () => {
+  it("expands braces in unit.json identifiers", () => {
+    expect(expandBraces("stdc_bit_floor{,_uc,_us}")).toEqual([
+      "stdc_bit_floor",
+      "stdc_bit_floor_uc",
+      "stdc_bit_floor_us",
+    ]);
+    expect(expandBraces("INT{8,16}_{MAX,WIDTH}")).toEqual([
+      "INT8_MAX",
+      "INT8_WIDTH",
+      "INT16_MAX",
+      "INT16_WIDTH",
+    ]);
+  });
+
+  it("knows which identifiers are reserved in every context (7.1.3)", () => {
+    expect(["__x", "_X", "__STDC_VERSION_STDBIT_H__"].every(isReserved)).toBe(true);
+    expect(["_x", "x", "value", "size_t"].some(isReserved)).toBe(false);
+  });
+
+  it("finds the identifiers a macro could replace, skipping comments, strings and ## operands", () => {
+    const found = identifiersIn(
+      '/* value */ #include <stdint.h>\n#define f(__v) __v##_uc\nint g(int value); // n\nconst char *s = "text";',
+    );
+    expect([...found].sort()).toEqual([
+      "__v",
+      "char",
+      "const",
+      "define",
+      "f",
+      "g",
+      "int",
+      "s",
+      "value",
+    ]);
   });
 });
 

@@ -7,17 +7,24 @@
  *    status. A change means the C library moved: the message says what to do.
  * 4. With the overlay, every item a unit provides passes, and nothing else changes.
  * 5. Every unit's test.c prints test.expected.txt in each C23-or-later standard,
- *    with -Wall -Wextra -Werror -pedantic-errors, and every fail-*.c is rejected.
+ *    with -Wall -Wextra -Werror -pedantic-errors, every fail-*.c is rejected,
+ *    and the -O2 assembly of every asm-*.c matches its expect-asm line.
  * 6. A program that uses none of it links to the same bytes with and without the overlay.
  * 7. A C17 program is unaffected even if the overlay is applied to it.
+ * 8. Each header the overlay adds or extends declares exactly the identifiers
+ *    its units list, plus reserved ones, and nothing before C23 (names.ts).
+ * 9. The overlay's header text uses no identifier a program may define as a macro.
+ * 10. Those headers can be included in any order and more than once, with every
+ *    other standard header.
  *
  * `pnpm check --markdown` also prints the inventory as a Markdown table.
  * Exits with status 1 on any failure.
  */
 import { INVENTORY, type InventoryItem, type Status } from "../inventory.ts";
+import { checkHeaderText, checkIncludeOrder, checkNames } from "./names.ts";
 import { STANDARDS, buildOverlay, type Overlay } from "./overlay.ts";
 import { buildProgram, runProbe } from "./probe.ts";
-import { runProgram } from "./toolchain.ts";
+import { TARGET_FLAGS, clang, runProgram } from "./toolchain.ts";
 import { loadUnits, type Unit } from "./units.ts";
 
 const failures: string[] = [];
@@ -116,6 +123,28 @@ for (const unit of units) {
       );
     }
   }
+  for (const [name, test] of unit.asmTests) {
+    const result = await clang(
+      [
+        ...TARGET_FLAGS,
+        "-std=c23",
+        "-O2",
+        "-S",
+        ...overlay.manifest.compileFlags,
+        "main.c",
+        "-o",
+        "main.s",
+      ],
+      { ...overlay.tree, "main.c": test.source },
+    );
+    const assembly = result.files["main.s"];
+    const text = assembly instanceof Uint8Array ? Buffer.from(assembly).toString("utf8") : "";
+    if (!result.ok || !test.expect.test(text)) {
+      fail(
+        `units/${unit.id}/${name}: the -O2 assembly does not match ${String(test.expect)}\n${result.output}`,
+      );
+    }
+  }
 }
 
 // 6. Unused additions cost nothing.
@@ -146,6 +175,17 @@ if (
 ) {
   fail(`the overlay must not change a C17 program:\n${c17Overlaid.output}`);
 }
+
+// 8 and 9. Names.
+for (const problem of await checkNames(units, overlay, STANDARDS)) fail(problem);
+for (const problem of await checkHeaderText(units, "c23")) fail(problem);
+
+// 10. Include order.
+const order = await checkIncludeOrder(units, overlay, STANDARDS);
+for (const problem of order.problems) fail(problem);
+console.error(
+  `Include order: checked with every other standard header except ${order.skipped.join(", ")}.`,
+);
 
 // Report.
 const counts = (status: Status, key: "upstream" | "overlay"): number =>

@@ -58,7 +58,7 @@
   type stdc_bit_ceil_##suffix(type value) {                                    \
     if (value <= 1) return 1;                                                  \
     unsigned int shift = stdc_bit_width_##suffix((type)(value - 1));           \
-    /* C23: 0 when the power of 2 does not fit in the type. */                 \
+    /* 0 when the power of 2 does not fit, as glibc and FreeBSD do. */         \
     if (shift >= (width)) return 0;                                            \
     return (type)((type)1 << shift);                                           \
   }
