@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Versions shared by more than one workspace package. Reference them with "catalog:".
+catalog:
+  "@types/node": 26.6.11
+  typescript: 6.0.3

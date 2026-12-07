@@ -1,0 +1,11 @@
+# Dependencies and package-manager store
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Logs and local files
+*.log
+.DS_Store
