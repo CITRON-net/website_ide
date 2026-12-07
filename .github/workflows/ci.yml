@@ -34,6 +34,9 @@ jobs:
       # Builds the C23 compatibility module with the pinned compiler and checks it
       # against the C library (packages/c23-compat/README.md).
       - run: pnpm --filter @citron/c23-compat check
+      # Runs the same C programs against the runner's native glibc as a second
+      # implementation of the C23 functions (needs the preinstalled Clang 18).
+      - run: pnpm --filter @citron/c23-compat crosscheck
 
   web:
     name: Typecheck, build and browser smoke test

@@ -1,6 +1,10 @@
 null pointer: 0
-64-byte aligned array: 1
-one byte further: 1, two bytes: 2, eight bytes: 8
-equals the lowest set bit of the address: 1
-aligned_alloc(128, ...): 1
-an int is suitably aligned for int: 1
+4096-byte aligned array: 4096
+one byte further: 1, two bytes: 2, eight bytes: 8, 24 bytes: 8
+every address in 8 KiB: 0 wrong
+aligned_alloc(16, ...): satisfied 1
+aligned_alloc(64, ...): satisfied 1
+aligned_alloc(128, ...): satisfied 1
+aligned_alloc(4096, ...): satisfied 1
+malloc meets max_align_t: 1
+objects meet their types' alignment: 1 1 1 1

@@ -12,6 +12,7 @@ size only: 4
 strfromf("%.9g", 0.1f) = "0.100000001"
 strfroml("%.25f", 0.1L) = "0.1000000000000000000000000"
 strfromd("%.25f", 0.1)  = "0.1000000000000000055511151"
+same as snprintf for 8 conversions x 7 precisions x 6 sizes x 36 values: 0 differences
 invalid "%d": -1, errno EINVAL 1, empty 1
 invalid "%5.2f": -1, errno EINVAL 1, empty 1
 invalid "x%f": -1, errno EINVAL 1, empty 1

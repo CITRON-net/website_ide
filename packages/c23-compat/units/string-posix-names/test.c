@@ -1,7 +1,16 @@
-/* Test for unit "string-posix-names". SPDX-License-Identifier: MIT-0 */
+/* Test for unit "string-posix-names" (C23 7.26.2): memccpy and strndup are
+ * declared in strict C23 with the C23 prototypes, as is strdup (which the C
+ * library already declares). crosscheck.c compares their behaviour with
+ * glibc. SPDX-License-Identifier: MIT-0 */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static_assert(_Generic(&memccpy, void *(*)(void *, const void *, int, size_t): 1, default: 0),
+              "void *memccpy(void * restrict s1, const void * restrict s2, int c, size_t n)");
+static_assert(_Generic(&strndup, char *(*)(const char *, size_t): 1, default: 0),
+              "char *strndup(const char *s, size_t size)");
+static_assert(_Generic(&strdup, char *(*)(const char *): 1, default: 0), "char *strdup(const char *s)");
 
 int main(void) {
   char copy[16] = {0};

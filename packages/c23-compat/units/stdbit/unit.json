@@ -19,5 +19,26 @@
     "stdc_bit_width",
     "stdc_bit_floor",
     "stdc_bit_ceil"
+  ],
+  "identifiers": [
+    "stdc_leading_zeros{,_uc,_us,_ui,_ul,_ull}",
+    "stdc_leading_ones{,_uc,_us,_ui,_ul,_ull}",
+    "stdc_trailing_zeros{,_uc,_us,_ui,_ul,_ull}",
+    "stdc_trailing_ones{,_uc,_us,_ui,_ul,_ull}",
+    "stdc_first_leading_zero{,_uc,_us,_ui,_ul,_ull}",
+    "stdc_first_leading_one{,_uc,_us,_ui,_ul,_ull}",
+    "stdc_first_trailing_zero{,_uc,_us,_ui,_ul,_ull}",
+    "stdc_first_trailing_one{,_uc,_us,_ui,_ul,_ull}",
+    "stdc_count_zeros{,_uc,_us,_ui,_ul,_ull}",
+    "stdc_count_ones{,_uc,_us,_ui,_ul,_ull}",
+    "stdc_has_single_bit{,_uc,_us,_ui,_ul,_ull}",
+    "stdc_bit_width{,_uc,_us,_ui,_ul,_ull}",
+    "stdc_bit_floor{,_uc,_us,_ui,_ul,_ull}",
+    "stdc_bit_ceil{,_uc,_us,_ui,_ul,_ull}",
+    "size_t",
+    "int{8,16,32,64}_t",
+    "uint{8,16,32,64}_t",
+    "int_least{8,16,32,64}_t",
+    "uint_least{8,16,32,64}_t"
   ]
 }
