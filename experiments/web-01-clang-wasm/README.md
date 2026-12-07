@@ -1,6 +1,6 @@
 # WEB-01 experiment: Clang/LLD as WebAssembly in the browser
 
-**Status.** Experiment evidence for checklist task **WEB-01 — Evaluate browser-runnable compiler and linker** in the [Klisson handbook](https://github.com/CITRON-net/project-info/blob/main/TODO.md). It is not a Klisson feature, an IDE or a supported profile. The founder decides whether WEB-01 is done.
+**Status.** Experiment evidence for checklist task **WEB-01 — Evaluate browser-runnable compiler and linker** in the [Klisson handbook](https://github.com/Klisson-net/project-info/blob/main/TODO.md). It is not a Klisson feature, an IDE or a supported profile. The founder decides whether WEB-01 is done.
 
 **Result (2026-12-07).** In headless Chromium 158, Clang 21.1.4 and LLD (`wasm-ld`), both running as WebAssembly in a browser worker, compiled the two C17 translation units of [`fixtures/two-file-c17`](fixtures/two-file-c17) separately and linked them against wasi-libc. A separate, disposable worker then ran the program. Its output matched the expected text, which native GCC 13.3 (`-std=c17 -Wall -Wextra -pedantic`) also produces. All 9 browser checks below passed.
 
