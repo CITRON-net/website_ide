@@ -1,0 +1,5 @@
+TIME_UTC supported: 1
+resolution between 1 ns and 1 s: 1
+null pointer allowed: 1
+unknown base gives 0: 1
+timespec_get agrees: 1

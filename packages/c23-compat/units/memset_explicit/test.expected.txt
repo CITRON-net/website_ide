@@ -1,0 +1,3 @@
+cleared: 1, returns its first argument: 1
+bytes: 1 255 255 4
+zero length leaves them: 1

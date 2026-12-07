@@ -1,0 +1,6 @@
+null pointer: 0
+64-byte aligned array: 1
+one byte further: 1, two bytes: 2, eight bytes: 8
+equals the lowest set bit of the address: 1
+aligned_alloc(128, ...): 1
+an int is suitably aligned for int: 1
