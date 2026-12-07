@@ -1,7 +1,7 @@
 /**
  * Messages between the page and the two experiment workers.
  *
- * WEB-01 experiment only: these shapes are not Citron's run, diagnostics or
+ * WEB-01 experiment only: these shapes are not Klisson's run, diagnostics or
  * project contracts (CORE-03, CORE-04 and CORE-05 own those).
  */
 

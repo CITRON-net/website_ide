@@ -1,6 +1,6 @@
-# @citron/core
+# @klisson/core
 
-Portable Citron contracts. This package must run unchanged in a browser, a worker, Node.js and the desktop webview, so its sources use only ECMAScript 2023: no DOM, no Node.js and no wall-clock time. `tsconfig.lib.json` leaves out the DOM and Node.js types, so the typecheck fails if the sources use them.
+Portable Klisson contracts. This package must run unchanged in a browser, a worker, Node.js and the desktop webview, so its sources use only ECMAScript 2023: no DOM, no Node.js and no wall-clock time. `tsconfig.lib.json` leaves out the DOM and Node.js types, so the typecheck fails if the sources use them.
 
 ## Project file model (CORE-01)
 
@@ -14,7 +14,7 @@ The **manifest** records the project ID and each file's ID and path, in project 
 
 ```json
 {
-  "format": "citron-project",
+  "format": "klisson-project",
   "formatVersion": 0,
   "projectId": "prj_3e1e0f9139fd77012d1d5774efab74eb",
   "files": [{ "id": "fil_d639a673435a0a4ba8c819b537446179", "path": "main.c" }]

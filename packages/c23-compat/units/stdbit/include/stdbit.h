@@ -1,12 +1,12 @@
 /* <stdbit.h>: bit and byte utilities (ISO/IEC 9899:2024, 7.18).
  *
- * Provided by Citron's C23 compatibility module (unit "stdbit") because the
+ * Provided by Klisson's C23 compatibility module (unit "stdbit") because the
  * WebAssembly C library does not have this header yet. Remove the unit once it
- * does: see packages/c23-compat/README.md in the Citron browser IDE repository.
+ * does: see packages/c23-compat/README.md in the Klisson browser IDE repository.
  *
  * SPDX-License-Identifier: MIT-0 */
-#ifndef __CITRON_C23COMPAT_STDBIT_H
-#define __CITRON_C23COMPAT_STDBIT_H
+#ifndef __KLISSON_C23COMPAT_STDBIT_H
+#define __KLISSON_C23COMPAT_STDBIT_H
 
 #if !defined(__STDC_VERSION__) || __STDC_VERSION__ < 202311L
 #error "<stdbit.h> is a C23 header: compile with -std=c23 or later"
@@ -147,7 +147,7 @@ unsigned long long stdc_bit_ceil_ull(unsigned long long);
  * than bool, or an unsigned _BitInt of width 8, 16, 32 or 64. Any other type,
  * including a signed one, is a compile-time error. The argument is evaluated
  * once. */
-#define __CITRON_STDBIT_GENERIC(__name, __value)                               \
+#define __KLISSON_STDBIT_GENERIC(__name, __value)                               \
   _Generic((__value),                                                          \
       unsigned char: __name##_uc,                                              \
       unsigned short: __name##_us,                                             \
@@ -159,18 +159,18 @@ unsigned long long stdc_bit_ceil_ull(unsigned long long);
       unsigned _BitInt(32): __name##_ui,                                       \
       unsigned _BitInt(64): __name##_ull)(__value)
 
-#define stdc_leading_zeros(__value) __CITRON_STDBIT_GENERIC(stdc_leading_zeros, __value)
-#define stdc_leading_ones(__value) __CITRON_STDBIT_GENERIC(stdc_leading_ones, __value)
-#define stdc_trailing_zeros(__value) __CITRON_STDBIT_GENERIC(stdc_trailing_zeros, __value)
-#define stdc_trailing_ones(__value) __CITRON_STDBIT_GENERIC(stdc_trailing_ones, __value)
-#define stdc_first_leading_zero(__value) __CITRON_STDBIT_GENERIC(stdc_first_leading_zero, __value)
-#define stdc_first_leading_one(__value) __CITRON_STDBIT_GENERIC(stdc_first_leading_one, __value)
-#define stdc_first_trailing_zero(__value) __CITRON_STDBIT_GENERIC(stdc_first_trailing_zero, __value)
-#define stdc_first_trailing_one(__value) __CITRON_STDBIT_GENERIC(stdc_first_trailing_one, __value)
-#define stdc_count_zeros(__value) __CITRON_STDBIT_GENERIC(stdc_count_zeros, __value)
-#define stdc_count_ones(__value) __CITRON_STDBIT_GENERIC(stdc_count_ones, __value)
-#define stdc_has_single_bit(__value) __CITRON_STDBIT_GENERIC(stdc_has_single_bit, __value)
-#define stdc_bit_width(__value) __CITRON_STDBIT_GENERIC(stdc_bit_width, __value)
+#define stdc_leading_zeros(__value) __KLISSON_STDBIT_GENERIC(stdc_leading_zeros, __value)
+#define stdc_leading_ones(__value) __KLISSON_STDBIT_GENERIC(stdc_leading_ones, __value)
+#define stdc_trailing_zeros(__value) __KLISSON_STDBIT_GENERIC(stdc_trailing_zeros, __value)
+#define stdc_trailing_ones(__value) __KLISSON_STDBIT_GENERIC(stdc_trailing_ones, __value)
+#define stdc_first_leading_zero(__value) __KLISSON_STDBIT_GENERIC(stdc_first_leading_zero, __value)
+#define stdc_first_leading_one(__value) __KLISSON_STDBIT_GENERIC(stdc_first_leading_one, __value)
+#define stdc_first_trailing_zero(__value) __KLISSON_STDBIT_GENERIC(stdc_first_trailing_zero, __value)
+#define stdc_first_trailing_one(__value) __KLISSON_STDBIT_GENERIC(stdc_first_trailing_one, __value)
+#define stdc_count_zeros(__value) __KLISSON_STDBIT_GENERIC(stdc_count_zeros, __value)
+#define stdc_count_ones(__value) __KLISSON_STDBIT_GENERIC(stdc_count_ones, __value)
+#define stdc_has_single_bit(__value) __KLISSON_STDBIT_GENERIC(stdc_has_single_bit, __value)
+#define stdc_bit_width(__value) __KLISSON_STDBIT_GENERIC(stdc_bit_width, __value)
 
 /* These two return the argument's own type, as C23 requires. */
 #define stdc_bit_floor(__value)                                                \
@@ -180,10 +180,10 @@ unsigned long long stdc_bit_ceil_ull(unsigned long long);
       unsigned int: stdc_bit_floor_ui,                                         \
       unsigned long: stdc_bit_floor_ul,                                        \
       unsigned long long: stdc_bit_floor_ull,                                  \
-      unsigned _BitInt(8): __citron_stdbit_floor_u8,                           \
-      unsigned _BitInt(16): __citron_stdbit_floor_u16,                         \
-      unsigned _BitInt(32): __citron_stdbit_floor_u32,                         \
-      unsigned _BitInt(64): __citron_stdbit_floor_u64)(__value)
+      unsigned _BitInt(8): __klisson_stdbit_floor_u8,                           \
+      unsigned _BitInt(16): __klisson_stdbit_floor_u16,                         \
+      unsigned _BitInt(32): __klisson_stdbit_floor_u32,                         \
+      unsigned _BitInt(64): __klisson_stdbit_floor_u64)(__value)
 #define stdc_bit_ceil(__value)                                                 \
   _Generic((__value),                                                          \
       unsigned char: stdc_bit_ceil_uc,                                         \
@@ -191,34 +191,34 @@ unsigned long long stdc_bit_ceil_ull(unsigned long long);
       unsigned int: stdc_bit_ceil_ui,                                          \
       unsigned long: stdc_bit_ceil_ul,                                         \
       unsigned long long: stdc_bit_ceil_ull,                                   \
-      unsigned _BitInt(8): __citron_stdbit_ceil_u8,                            \
-      unsigned _BitInt(16): __citron_stdbit_ceil_u16,                          \
-      unsigned _BitInt(32): __citron_stdbit_ceil_u32,                          \
-      unsigned _BitInt(64): __citron_stdbit_ceil_u64)(__value)
+      unsigned _BitInt(8): __klisson_stdbit_ceil_u8,                            \
+      unsigned _BitInt(16): __klisson_stdbit_ceil_u16,                          \
+      unsigned _BitInt(32): __klisson_stdbit_ceil_u32,                          \
+      unsigned _BitInt(64): __klisson_stdbit_ceil_u64)(__value)
 
 /* Helpers for the _BitInt cases above: same result, converted back. */
-static inline unsigned _BitInt(8) __citron_stdbit_floor_u8(unsigned _BitInt(8) __value) {
+static inline unsigned _BitInt(8) __klisson_stdbit_floor_u8(unsigned _BitInt(8) __value) {
   return (unsigned _BitInt(8))stdc_bit_floor_uc((unsigned char)__value);
 }
-static inline unsigned _BitInt(16) __citron_stdbit_floor_u16(unsigned _BitInt(16) __value) {
+static inline unsigned _BitInt(16) __klisson_stdbit_floor_u16(unsigned _BitInt(16) __value) {
   return (unsigned _BitInt(16))stdc_bit_floor_us((unsigned short)__value);
 }
-static inline unsigned _BitInt(32) __citron_stdbit_floor_u32(unsigned _BitInt(32) __value) {
+static inline unsigned _BitInt(32) __klisson_stdbit_floor_u32(unsigned _BitInt(32) __value) {
   return (unsigned _BitInt(32))stdc_bit_floor_ui((unsigned int)__value);
 }
-static inline unsigned _BitInt(64) __citron_stdbit_floor_u64(unsigned _BitInt(64) __value) {
+static inline unsigned _BitInt(64) __klisson_stdbit_floor_u64(unsigned _BitInt(64) __value) {
   return (unsigned _BitInt(64))stdc_bit_floor_ull((unsigned long long)__value);
 }
-static inline unsigned _BitInt(8) __citron_stdbit_ceil_u8(unsigned _BitInt(8) __value) {
+static inline unsigned _BitInt(8) __klisson_stdbit_ceil_u8(unsigned _BitInt(8) __value) {
   return (unsigned _BitInt(8))stdc_bit_ceil_uc((unsigned char)__value);
 }
-static inline unsigned _BitInt(16) __citron_stdbit_ceil_u16(unsigned _BitInt(16) __value) {
+static inline unsigned _BitInt(16) __klisson_stdbit_ceil_u16(unsigned _BitInt(16) __value) {
   return (unsigned _BitInt(16))stdc_bit_ceil_us((unsigned short)__value);
 }
-static inline unsigned _BitInt(32) __citron_stdbit_ceil_u32(unsigned _BitInt(32) __value) {
+static inline unsigned _BitInt(32) __klisson_stdbit_ceil_u32(unsigned _BitInt(32) __value) {
   return (unsigned _BitInt(32))stdc_bit_ceil_ui((unsigned int)__value);
 }
-static inline unsigned _BitInt(64) __citron_stdbit_ceil_u64(unsigned _BitInt(64) __value) {
+static inline unsigned _BitInt(64) __klisson_stdbit_ceil_u64(unsigned _BitInt(64) __value) {
   return (unsigned _BitInt(64))stdc_bit_ceil_ull((unsigned long long)__value);
 }
 

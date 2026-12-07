@@ -2,7 +2,7 @@ import { isFileId, isProjectId, type FileId, type ProjectId } from "./ids";
 import type { Project, ProjectFile } from "./project";
 
 /** Value of the manifest's `format` field. */
-export const PROJECT_MANIFEST_FORMAT = "citron-project";
+export const PROJECT_MANIFEST_FORMAT = "klisson-project";
 
 /** The only manifest version this release reads and writes. Version 0 is experimental. */
 export const PROJECT_MANIFEST_VERSION = 0;
@@ -71,7 +71,7 @@ export function parseProjectManifest(text: string): ProjectResult<ProjectManifes
     return failure([
       {
         code: "unsupported-format",
-        message: `Expected "format": "${PROJECT_MANIFEST_FORMAT}"; this file is not a Citron project manifest.`,
+        message: `Expected "format": "${PROJECT_MANIFEST_FORMAT}"; this file is not a Klisson project manifest.`,
         pointer: "/format",
       },
     ]);
@@ -80,7 +80,7 @@ export function parseProjectManifest(text: string): ProjectResult<ProjectManifes
     return failure([
       {
         code: "unsupported-version",
-        message: `This version of Citron reads project format version ${String(PROJECT_MANIFEST_VERSION)}; the manifest declares ${describeVersion(data["formatVersion"])}.`,
+        message: `This version of Klisson reads project format version ${String(PROJECT_MANIFEST_VERSION)}; the manifest declares ${describeVersion(data["formatVersion"])}.`,
         pointer: "/formatVersion",
       },
     ]);

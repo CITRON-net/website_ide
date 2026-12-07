@@ -19,9 +19,9 @@ int main(void) {
   char other[4] = {0};
   printf("memccpy without the byte returns a null pointer: %d\n", memccpy(other, "abc", '=', 3) == nullptr);
 
-  char *head = strndup("citron", 3);
-  char *whole = strndup("citron", 100);
-  char *empty = strndup("citron", 0);
+  char *head = strndup("klisson", 3);
+  char *whole = strndup("klisson", 100);
+  char *empty = strndup("klisson", 0);
   if (head == nullptr || whole == nullptr || empty == nullptr) return 1;
   printf("strndup: \"%s\" \"%s\" \"%s\"\n", head, whole, empty);
   free(head);

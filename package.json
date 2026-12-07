@@ -1,7 +1,7 @@
 {
-  "name": "citron-website-ide",
+  "name": "klisson-website-ide",
   "private": true,
-  "description": "Citron browser IDE workspace",
+  "description": "Klisson browser IDE workspace",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "packageManager": "pnpm@12.26.0",
@@ -9,14 +9,14 @@
     "node": ">=26.14.0 <27"
   },
   "scripts": {
-    "dev": "pnpm --filter @citron/ide dev",
+    "dev": "pnpm --filter @klisson/ide dev",
     "build": "pnpm --recursive build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint --max-warnings=0 .",
     "typecheck": "tsc --build",
     "test": "vitest run",
-    "test:e2e": "pnpm --filter @citron/ide test:e2e"
+    "test:e2e": "pnpm --filter @klisson/ide test:e2e"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

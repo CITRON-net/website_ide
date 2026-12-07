@@ -2,7 +2,7 @@
  * definition itself: strfromd(s, n, format, fp) is snprintf(s, n, format, fp)
  * with the conversion applied to the function's type. Checked for every
  * allowed format shape and buffer size on many values. Formats C23 leaves
- * undefined are reported as errors (a Citron choice). crosscheck.c compares
+ * undefined are reported as errors (a Klisson choice). crosscheck.c compares
  * the results with glibc. Linked with -lc-printscan-long-double for strfroml.
  * SPDX-License-Identifier: MIT-0 */
 #include <errno.h>

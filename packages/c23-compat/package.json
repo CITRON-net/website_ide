@@ -1,5 +1,5 @@
 {
-  "name": "@citron/c23-compat",
+  "name": "@klisson/c23-compat",
   "private": true,
   "description": "Removable C23 library additions for the browser C toolchain, until wasi-libc provides them",
   "license": "AGPL-3.0-or-later AND MIT-0",
