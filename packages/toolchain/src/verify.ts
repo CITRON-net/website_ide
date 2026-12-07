@@ -5,6 +5,10 @@
  * Policy) pins the SHA-256 of the bundle's manifest; the manifest pins the size
  * and SHA-256 of every file. The loader returns all files or none, so an
  * incomplete or altered bundle is never activated.
+ *
+ * A download reports its progress, can be cancelled, retries network failures
+ * by itself, and keeps the files it has verified, so that trying again after a
+ * cancellation or an error downloads only what is still missing.
  */
 import {
   MAX_MANIFEST_BYTES,
@@ -35,22 +39,53 @@ export type BundleErrorCode =
   /** A file is shorter or longer than the manifest says. */
   | "file-size"
   /** A file has the right size but different content. */
-  | "file-digest";
+  | "file-digest"
+  /** The caller cancelled the download. */
+  | "cancelled";
 
 export class BundleError extends Error {
   override readonly name = "BundleError";
   readonly code: BundleErrorCode;
   /** The file concerned, e.g. "manifest.json" or "llvm.core.wasm". */
   readonly file: string;
+  /**
+   * Whether trying again may succeed without any change on the server: a
+   * network failure, an interrupted or short download, or a temporary HTTP
+   * error (408, 429, 5xx). The download retries these by itself first.
+   */
+  readonly retryable: boolean;
 
-  constructor(code: BundleErrorCode, file: string, message: string) {
+  constructor(code: BundleErrorCode, file: string, message: string, retryable = false) {
     super(`${file}: ${message}`);
     this.code = code;
     this.file = file;
+    this.retryable = retryable;
   }
 }
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+export interface BundleProgress {
+  /** The file being downloaded: "manifest.json" first, then each bundle file. */
+  readonly file: string;
+  /** 1 for the first try of this file, 2 for its first retry, and so on. */
+  readonly attempt: number;
+  /** Bytes of the bundle's files received so far, verified files included. */
+  readonly doneBytes: number;
+  /** Total size of the bundle's files; 0 until the manifest is verified. */
+  readonly totalBytes: number;
+}
+
+export interface DownloadOptions {
+  /** Defaults to the global fetch. */
+  readonly fetch?: Fetch;
+  /** Called when a file starts and as its bytes arrive. */
+  readonly onProgress?: (progress: BundleProgress) => void;
+  /** Automatic retries of a file after a retryable failure. Default 2. */
+  readonly retries?: number;
+  /** Wait before the first automatic retry, doubled for each further one. Default 1000 ms. */
+  readonly retryDelayMs?: number;
+}
 
 /** Lowercase hexadecimal SHA-256, with Web Crypto (browsers, workers, Node.js). */
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
@@ -58,109 +93,280 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+const cancelled = (file: string): BundleError =>
+  new BundleError("cancelled", file, "download cancelled");
+
+/** A function, not `signal?.aborted`, so TypeScript does not assume it stays false across awaits. */
+const aborted = (signal: AbortSignal | undefined): boolean => signal?.aborted === true;
+
+/** Waits, unless the signal fires first. */
+function delay(ms: number, signal: AbortSignal | undefined, file: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (aborted(signal)) {
+      reject(cancelled(file));
+      return;
+    }
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      reject(cancelled(file));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+const temporaryStatus = (status: number): boolean =>
+  status === 408 || status === 429 || status >= 500;
+
 /**
- * Reads a response body into a buffer of the expected size, and stops as soon
- * as the server sends more, so a wrong or hostile file cannot fill memory.
+ * Reads a body chunk by chunk, turning stream failures into retryable errors.
+ * Returns false if `onChunk` stopped the reading by returning false.
  */
-async function readExactly(response: Response, file: string, size: number): Promise<Uint8Array> {
-  const out = new Uint8Array(size);
-  let length = 0;
-  if (response.body !== null) {
-    const reader = response.body.getReader();
-    for (;;) {
-      let chunk: ReadableStreamReadResult<Uint8Array>;
-      try {
-        chunk = await reader.read();
-      } catch (error) {
-        throw new BundleError("download", file, `download interrupted: ${String(error)}`);
-      }
-      const { done, value } = chunk;
-      if (done) break;
-      if (length + value.length > size) {
-        await reader.cancel();
-        throw new BundleError("file-size", file, `larger than the expected ${String(size)} bytes`);
-      }
-      out.set(value, length);
-      length += value.length;
+async function readChunks(
+  response: Response,
+  file: string,
+  signal: AbortSignal | undefined,
+  onChunk: (chunk: Uint8Array) => boolean,
+): Promise<boolean> {
+  if (response.body === null) return true;
+  const reader = response.body.getReader();
+  for (;;) {
+    let chunk: ReadableStreamReadResult<Uint8Array>;
+    try {
+      chunk = await reader.read();
+    } catch (error) {
+      if (aborted(signal)) throw cancelled(file);
+      throw new BundleError("download", file, `download interrupted: ${String(error)}`, true);
+    }
+    if (chunk.done) return true;
+    if (aborted(signal)) {
+      await reader.cancel();
+      throw cancelled(file);
+    }
+    if (!onChunk(chunk.value)) {
+      await reader.cancel();
+      return false;
     }
   }
+}
+
+/**
+ * Reads a body into a buffer of the expected size, and stops as soon as the
+ * server sends more, so a wrong or hostile file cannot fill memory.
+ */
+async function readExactly(
+  response: Response,
+  file: string,
+  size: number,
+  signal: AbortSignal | undefined,
+  report: (received: number) => void,
+): Promise<Uint8Array> {
+  const out = new Uint8Array(size);
+  let length = 0;
+  const complete = await readChunks(response, file, signal, (chunk) => {
+    if (length + chunk.length > size) return false;
+    out.set(chunk, length);
+    length += chunk.length;
+    report(length);
+    return true;
+  });
+  if (!complete) {
+    throw new BundleError("file-size", file, `larger than the expected ${String(size)} bytes`);
+  }
   if (length !== size) {
-    throw new BundleError("file-size", file, `${String(length)} bytes instead of ${String(size)}`);
+    // A short file is usually a cut connection: worth another try.
+    const message = `${String(length)} bytes instead of ${String(size)}`;
+    throw new BundleError("file-size", file, message, true);
   }
   return out;
 }
 
-async function download(fetchFile: Fetch, url: string, file: string): Promise<Response> {
-  let response: Response;
-  try {
-    response = await fetchFile(url, { credentials: "omit" });
-  } catch (error) {
-    throw new BundleError("download", file, `download failed: ${String(error)}`);
+/** Reads a whole body of at most `limit` bytes; null if it is longer. */
+async function readAtMost(
+  response: Response,
+  file: string,
+  limit: number,
+  signal: AbortSignal | undefined,
+): Promise<Uint8Array | null> {
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  const complete = await readChunks(response, file, signal, (chunk) => {
+    length += chunk.length;
+    if (length > limit) return false;
+    chunks.push(chunk);
+    return true;
+  });
+  if (!complete) return null;
+  const out = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.length;
   }
-  if (!response.ok) {
-    throw new BundleError("download", file, `HTTP ${String(response.status)} from ${url}`);
+  return out;
+}
+
+/**
+ * One download of one bundle. `load()` can be called again after it failed or
+ * was cancelled: the manifest and the files already verified are kept, and
+ * only the rest is downloaded. Nothing is returned until every file is verified.
+ */
+export class BundleDownload {
+  readonly #folder: string;
+  readonly #pin: BundlePin;
+  readonly #fetch: Fetch;
+  readonly #onProgress: (progress: BundleProgress) => void;
+  readonly #retries: number;
+  readonly #retryDelayMs: number;
+  #manifest: BundleManifest | null = null;
+  readonly #verified = new Map<string, Uint8Array>();
+  #running = false;
+
+  constructor(baseUrl: string, pin: BundlePin, options: DownloadOptions = {}) {
+    this.#folder = `${baseUrl.replace(/\/+$/, "")}/${encodeURIComponent(pin.id)}`;
+    this.#pin = pin;
+    this.#fetch = options.fetch ?? ((url, init) => fetch(url, init));
+    this.#onProgress = options.onProgress ?? (() => undefined);
+    this.#retries = options.retries ?? 2;
+    this.#retryDelayMs = options.retryDelayMs ?? 1000;
   }
-  return response;
+
+  /** Names of the files verified so far, in manifest order. */
+  get verifiedFiles(): string[] {
+    return [...this.#verified.keys()];
+  }
+
+  /**
+   * Downloads and verifies whatever is still missing. Resolves with the whole
+   * bundle, or rejects with a BundleError and keeps what was verified.
+   */
+  async load(signal?: AbortSignal): Promise<VerifiedBundle> {
+    if (this.#running) throw new Error("This bundle is already downloading.");
+    this.#running = true;
+    try {
+      this.#manifest ??= await this.#withRetries("manifest.json", signal, (attempt) =>
+        this.#loadManifest(signal, attempt),
+      );
+      const manifest = this.#manifest;
+      const totalBytes = manifest.files.reduce((total, entry) => total + entry.size, 0);
+      for (const entry of manifest.files) {
+        if (this.#verified.has(entry.name)) continue;
+        const bytes = await this.#withRetries(entry.name, signal, async (attempt) => {
+          const before = this.#verifiedBytes();
+          const report = (received: number): void => {
+            this.#onProgress({
+              file: entry.name,
+              attempt,
+              doneBytes: before + received,
+              totalBytes,
+            });
+          };
+          report(0);
+          const response = await this.#download(entry.name, signal);
+          const data = await readExactly(response, entry.name, entry.size, signal, report);
+          if ((await sha256Hex(data)) !== entry.sha256) {
+            throw new BundleError("file-digest", entry.name, "content differs from the manifest");
+          }
+          return data;
+        });
+        this.#verified.set(entry.name, bytes);
+      }
+      return { manifest, files: new Map(this.#verified) };
+    } finally {
+      this.#running = false;
+    }
+  }
+
+  #verifiedBytes(): number {
+    let total = 0;
+    for (const bytes of this.#verified.values()) total += bytes.length;
+    return total;
+  }
+
+  async #withRetries<T>(
+    file: string,
+    signal: AbortSignal | undefined,
+    run: (attempt: number) => Promise<T>,
+  ): Promise<T> {
+    for (let attempt = 1; ; attempt++) {
+      if (aborted(signal)) throw cancelled(file);
+      try {
+        return await run(attempt);
+      } catch (error) {
+        if (aborted(signal)) throw cancelled(file);
+        const retry = error instanceof BundleError && error.retryable && attempt <= this.#retries;
+        if (!retry) throw error;
+        await delay(this.#retryDelayMs * 2 ** (attempt - 1), signal, file);
+      }
+    }
+  }
+
+  async #download(file: string, signal: AbortSignal | undefined): Promise<Response> {
+    const url = `${this.#folder}/${file}`;
+    const init: RequestInit = { credentials: "omit" };
+    if (signal !== undefined) init.signal = signal;
+    let response: Response;
+    try {
+      response = await this.#fetch(url, init);
+    } catch (error) {
+      if (aborted(signal)) throw cancelled(file);
+      throw new BundleError("download", file, `download failed: ${String(error)}`, true);
+    }
+    if (!response.ok) {
+      const status = response.status;
+      const message = `HTTP ${String(status)} from ${url}`;
+      throw new BundleError("download", file, message, temporaryStatus(status));
+    }
+    return response;
+  }
+
+  async #loadManifest(signal: AbortSignal | undefined, attempt: number): Promise<BundleManifest> {
+    this.#onProgress({ file: "manifest.json", attempt, doneBytes: 0, totalBytes: 0 });
+    const response = await this.#download("manifest.json", signal);
+    const bytes = await readAtMost(response, "manifest.json", MAX_MANIFEST_BYTES, signal);
+    if (bytes === null) {
+      throw new BundleError("manifest-digest", "manifest.json", "larger than any valid manifest");
+    }
+    if ((await sha256Hex(bytes)) !== this.#pin.manifestSha256) {
+      throw new BundleError(
+        "manifest-digest",
+        "manifest.json",
+        "is not the manifest this app pins",
+      );
+    }
+    let manifest: BundleManifest;
+    try {
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      manifest = parseManifest(JSON.parse(text));
+    } catch (error) {
+      const known =
+        error instanceof ManifestError ||
+        error instanceof SyntaxError ||
+        error instanceof TypeError;
+      if (!known) throw error;
+      throw new BundleError("manifest-invalid", "manifest.json", error.message);
+    }
+    if (manifest.id !== this.#pin.id) {
+      const message = `describes ${manifest.id}, not ${this.#pin.id}`;
+      throw new BundleError("manifest-invalid", "manifest.json", message);
+    }
+    return manifest;
+  }
 }
 
 /**
  * Downloads `<baseUrl>/<pin.id>/manifest.json` and every file it lists, and
  * returns them only if the manifest matches the pin and every file matches the
- * manifest. Throws a BundleError otherwise.
+ * manifest. Throws a BundleError otherwise. Use BundleDownload to keep the
+ * verified files for another try.
  */
-export async function loadVerifiedBundle(
+export function loadVerifiedBundle(
   baseUrl: string,
   pin: BundlePin,
-  fetchFile: Fetch = (url, init) => fetch(url, init),
+  options: DownloadOptions & { readonly signal?: AbortSignal } = {},
 ): Promise<VerifiedBundle> {
-  const folder = `${baseUrl.replace(/\/+$/, "")}/${encodeURIComponent(pin.id)}`;
-
-  const manifestResponse = await download(fetchFile, `${folder}/manifest.json`, "manifest.json");
-  let manifestBytes: Uint8Array;
-  try {
-    manifestBytes = new Uint8Array(await manifestResponse.arrayBuffer());
-  } catch (error) {
-    throw new BundleError("download", "manifest.json", `download failed: ${String(error)}`);
-  }
-  if (manifestBytes.length > MAX_MANIFEST_BYTES) {
-    throw new BundleError("manifest-digest", "manifest.json", "larger than any valid manifest");
-  }
-  if ((await sha256Hex(manifestBytes)) !== pin.manifestSha256) {
-    throw new BundleError("manifest-digest", "manifest.json", "is not the manifest this app pins");
-  }
-  let manifest: BundleManifest;
-  try {
-    manifest = parseManifest(
-      JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(manifestBytes)),
-    );
-  } catch (error) {
-    if (!(
-      error instanceof ManifestError ||
-      error instanceof SyntaxError ||
-      error instanceof TypeError
-    )) {
-      throw error;
-    }
-    throw new BundleError("manifest-invalid", "manifest.json", error.message);
-  }
-  if (manifest.id !== pin.id) {
-    throw new BundleError(
-      "manifest-invalid",
-      "manifest.json",
-      `describes ${manifest.id}, not ${pin.id}`,
-    );
-  }
-
-  // One file at a time keeps peak memory near the bundle's size; WEB-03 owns
-  // progress, cancellation and retry.
-  const files = new Map<string, Uint8Array>();
-  for (const entry of manifest.files) {
-    const response = await download(fetchFile, `${folder}/${entry.name}`, entry.name);
-    const bytes = await readExactly(response, entry.name, entry.size);
-    if ((await sha256Hex(bytes)) !== entry.sha256) {
-      throw new BundleError("file-digest", entry.name, "content differs from the manifest");
-    }
-    files.set(entry.name, bytes);
-  }
-  return { manifest, files };
+  return new BundleDownload(baseUrl, pin, options).load(options.signal);
 }

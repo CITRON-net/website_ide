@@ -67,20 +67,31 @@ export function fakeBundle(change?: (manifest: BundleManifest) => BundleManifest
   };
 }
 
-/** Serves a fake bundle at https://cdn.test/<id>/, with optional per-file overrides. */
+/**
+ * What the fake server answers for one file: bytes, or a function of the
+ * attempt number (1 for the first request of that file) and the request.
+ */
+export type FakeAnswer =
+  Uint8Array | ((attempt: number, init: RequestInit | undefined) => Response | Promise<Response>);
+
+/** Serves a fake bundle at https://cdn.test/<id>/, with optional per-file answers. */
 export function fakeServer(
   bundle: FakeBundle,
-  override: Record<string, Response | Uint8Array> = {},
-): { fetch: Fetch; requested: string[] } {
+  override: Record<string, FakeAnswer> = {},
+): { fetch: Fetch; requested: string[]; urls: string[] } {
   const requested: string[] = [];
-  const fetchFile: Fetch = (url) => {
-    requested.push(url);
+  const urls: string[] = [];
+  const fetchFile: Fetch = async (url, init) => {
+    urls.push(url);
     const name = url.slice(`https://cdn.test/${bundle.manifest.id}/`.length);
-    const body =
+    requested.push(name);
+    const answer =
       override[name] ?? (name === "manifest.json" ? bundle.manifestBytes : bundle.files.get(name));
-    if (body instanceof Response) return Promise.resolve(body);
-    if (body === undefined) return Promise.resolve(new Response("not found", { status: 404 }));
-    return Promise.resolve(new Response(body as BodyInit));
+    if (typeof answer === "function") {
+      return answer(requested.filter((other) => other === name).length, init);
+    }
+    if (answer === undefined) return new Response("not found", { status: 404 });
+    return new Response(answer as BodyInit);
   };
-  return { fetch: fetchFile, requested };
+  return { fetch: fetchFile, requested, urls };
 }

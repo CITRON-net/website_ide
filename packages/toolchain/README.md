@@ -2,7 +2,7 @@
 
 The C toolchain bundle for the browser IDE: one versioned folder with the compiler, the C sysroot, the C23 compatibility overlay and their licences, described by a manifest that pins the size and SHA-256 of every file. The package also holds the loader that downloads a bundle and verifies it before anything uses it.
 
-**Task:** WEB-02 — Package pinned compiler, linker and sysroot, in the [implementation checklist](https://github.com/Klisson-net/project-info/blob/main/TODO.md). **Status:** the IDE does not load the bundle yet. Compiling from the IDE is WEB-05; download progress, cancellation and retry are WEB-03; caching is WEB-04; hosting is WEB-15.
+**Tasks:** WEB-02 — Package pinned compiler, linker and sysroot, and WEB-03 — Add download progress, cancellation and retry, in the [implementation checklist](https://github.com/Klisson-net/project-info/blob/main/TODO.md). **Status:** the IDE does not load the bundle yet. Compiling from the IDE is WEB-05; caching is WEB-04; hosting is WEB-15.
 
 ## What a bundle contains
 
@@ -29,9 +29,19 @@ Sizes are from `pnpm bundle` (gzip level 9). The C package's budget is 30 MB com
 1. The app's own code, served from its origin under its Content Security Policy, contains the bundle ID and the SHA-256 of its `manifest.json` ([src/pinned.ts](src/pinned.ts), generated).
 2. `loadVerifiedBundle` downloads `<base>/<id>/manifest.json` and refuses it unless its SHA-256 is the pinned one. It then checks the manifest's structure strictly: known format and version, safe file names, one sysroot, licence notices, and no unknown keys.
 3. It downloads each file the manifest lists, stops reading as soon as a file is longer than declared, and refuses any file whose size or SHA-256 differs.
-4. It returns all files or throws a `BundleError` (`download`, `manifest-digest`, `manifest-invalid`, `file-size` or `file-digest`, with the file's name). Nothing is activated from a partial or altered bundle.
+4. It returns all files or throws a `BundleError` (`download`, `manifest-digest`, `manifest-invalid`, `file-size`, `file-digest` or `cancelled`, with the file's name). Nothing is activated from a partial or altered bundle.
 
 A later task can replace the pinned digest with a signed manifest, so that the bundle can be updated without an app release (F-09, WEB-15).
+
+## Progress, cancellation and retry
+
+`new BundleDownload(baseUrl, pin, options).load(signal)` is the same download with control over it ([src/verify.ts](src/verify.ts)); `loadVerifiedBundle` is a one-shot shortcut.
+
+- **Progress.** `onProgress` receives the file being downloaded, its attempt number and the bytes received out of the bundle's total, from the manifest to the last byte. The total is 0 until the manifest is verified.
+- **Cancellation.** Aborting the `AbortSignal` stops the current request, a retry wait or a read within one chunk, and `load` rejects with `cancelled`.
+- **Automatic retries.** A network failure, an interrupted or short download, and HTTP 408, 429 or 5xx are retried twice per file, after 1 s and then 2 s (`retries`, `retryDelayMs`). A wrong digest, a file longer than declared, a changed manifest and other HTTP errors are not retried: the same server would send the same answer. `BundleError.retryable` tells the app whether offering "Try again" makes sense.
+- **Trying again.** Calling `load` again on the same `BundleDownload` keeps the verified manifest and files and downloads only the rest, starting the interrupted file from its beginning. Only one `load` runs at a time.
+- **Never half a bundle.** `load` resolves only when every file is verified. A cancelled or failed download leaves nothing for the compiler to use, and the download runs in a worker, apart from the page and its documents.
 
 ## Using a bundle
 
@@ -68,14 +78,19 @@ For a project whose standard is in an overlay's `standards`, the runtime adds th
 | Without the overlay    | The same C23 program fails with `'stdbit.h' file not found`                                                                                                                                                                                   |
 | C++ with the C bundle  | `#include <iostream>` fails with `'iostream' file not found`                                                                                                                                                                                  |
 | One bit changed        | `file-digest` on `sysroot-c.tar`; the toolchain's JavaScript is never loaded                                                                                                                                                                  |
-| One byte missing       | `file-size` on `llvm.core4.wasm`                                                                                                                                                                                                              |
+| One byte missing       | Retried twice, then `file-size` on `llvm.core4.wasm`                                                                                                                                                                                          |
 | Manifest edited        | `manifest-digest`; no other file is downloaded                                                                                                                                                                                                |
-| Manifest missing (404) | `download` on `manifest.json`                                                                                                                                                                                                                 |
+| Manifest missing (404) | `download` on `manifest.json`, not retried                                                                                                                                                                                                    |
+| Cancel, then Try again | Cancelled while `sysroot-c.tar` is downloading: the draft typed in the page and the page itself are unchanged and the toolchain is not loaded; Try again downloads only `sysroot-c.tar` and the rest, then builds                             |
+| Connection reset       | `llvm.core3.wasm` fails once and is retried automatically; everything else is downloaded once                                                                                                                                                 |
+| Server busy (503) ×3   | Rejected as retryable after the automatic retries; Try again downloads only `NOTICES.txt`, then builds                                                                                                                                        |
 
 ## Known limits
 
 - **Chromium only**, like WEB-01. Firefox and Safari follow with the browser matrix (F-03, WEB-05).
-- **No progress, cancellation, retry or cache yet.** Every load downloads 23.5 MB compressed. These are WEB-03 and WEB-04.
+- **No cache yet.** Every page load downloads 23.5 MB compressed, and verified files are kept only in memory between tries. Caching is WEB-04.
+- **Drafts.** The IDE does not save drafts yet (IDE-11). The browser check shows that a cancelled or failed download leaves the page and an unsaved draft in it untouched, which is what WEB-03 requires of the download; persistence itself is tested with IDE-11.
+- **No partial-file resume.** An interrupted file is downloaded again from its start, not with an HTTP range request.
 - **Peak memory.** The loader holds the whole bundle (84 MB) until the toolchain has taken its copy. Measuring compiler memory is WEB-12.
 - **The URL rewrite depends on `@yowasp/clang`'s internals.** The Vite plugin and its unit test fail loudly if they change.
 - **The manifest is pinned, not signed.** A new bundle needs an app release until signed manifests exist.

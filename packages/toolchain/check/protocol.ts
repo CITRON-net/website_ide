@@ -1,10 +1,14 @@
 /** Messages between the check page and its worker. */
-import type { BundleErrorCode } from "../src/index.ts";
+import type { BundleErrorCode, BundleProgress } from "../src/index.ts";
 
-export interface CheckRequest {
-  /** Where the bundle folders are served, e.g. "http://localhost:4174/". */
-  readonly baseUrl: string;
-}
+export type CheckRequest =
+  /** Download what is still missing, then build the test programs. */
+  | {
+      readonly kind: "load";
+      /** Where the bundle folders are served, e.g. "http://localhost:4174/". */
+      readonly baseUrl: string;
+    }
+  | { readonly kind: "cancel" };
 
 export interface ProgramResult {
   readonly compiled: boolean;
@@ -13,12 +17,15 @@ export interface ProgramResult {
   readonly stdout: string;
 }
 
-export type CheckResult =
+export type CheckMessage =
+  | ({ readonly kind: "progress" } & BundleProgress)
+  | { readonly kind: "cancelled"; readonly file: string }
   | {
       readonly kind: "rejected";
       readonly code: BundleErrorCode;
       readonly file: string;
       readonly message: string;
+      readonly retryable: boolean;
     }
   | {
       readonly kind: "done";

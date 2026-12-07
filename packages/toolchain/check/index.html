@@ -10,7 +10,20 @@
     <h1>Klisson toolchain bundle check</h1>
     <p>
       Downloads the pinned C toolchain bundle, verifies it, then compiles and runs test programs.
-      Used by the WEB-02 browser test; not part of the IDE.
+      Used by the WEB-02 and WEB-03 browser tests; not part of the IDE.
+    </p>
+    <p>
+      <label for="progress">Compiler download</label>
+      <progress id="progress" max="1" value="0"></progress>
+      <span id="status" role="status">Waiting</span>
+    </p>
+    <p>
+      <button id="cancel" type="button" disabled>Cancel download</button>
+      <button id="retry" type="button" disabled>Try again</button>
+    </p>
+    <p>
+      <label for="draft">Draft (the download must never change it)</label><br />
+      <textarea id="draft" rows="4" cols="60"></textarea>
     </p>
     <p id="state" data-state="idle">idle</p>
     <pre id="result"></pre>
