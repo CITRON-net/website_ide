@@ -2,6 +2,7 @@
   "name": "@citron/core",
   "private": true,
   "description": "Portable Citron contracts shared by the browser IDE, the desktop app and the Academy",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

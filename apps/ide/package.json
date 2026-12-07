@@ -2,6 +2,7 @@
   "name": "@citron/ide",
   "private": true,
   "description": "Citron browser IDE application",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
     "dev": "vite",
