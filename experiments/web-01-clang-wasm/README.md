@@ -111,7 +111,7 @@ Run on 2026-12-07 with `pnpm build && pnpm standards` in Chromium 158 (exit stat
 
 ## Licensing
 
-Nothing in this folder vendors binaries; pnpm downloads them. A deployed build would redistribute the items marked "shipped", so their notices must ship with it (F-07, WEB-02). Citron's own licence is still an open decision (F-08).
+Nothing in this folder vendors binaries; pnpm downloads them. A deployed build would redistribute the items marked "shipped", so their notices must ship with it (F-07, WEB-02). This experiment's own code, like the rest of the repository, is licensed under AGPL-3.0-or-later (see [LICENSE](../../LICENSE)).
 
 | Component | Licence | Shipped to users |
 | --- | --- | --- |
