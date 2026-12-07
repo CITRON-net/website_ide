@@ -1,6 +1,6 @@
 # Klisson browser IDE
 
-Klisson is a planned, free C and C++ workspace that runs on your own computer. This repository holds the browser IDE and the portable TypeScript packages it shares with the desktop app and the Academy.
+Klisson (pronounced "K-Li-SSON") is a planned, free C and C++ workspace that runs on your own computer. This repository holds the browser IDE and the portable TypeScript packages it shares with the desktop app and the Academy.
 
 **Current stage: workspace scaffold.** The app builds and opens a placeholder page. Editing, saving and running C or C++ are not available yet. The [project handbook](https://github.com/CITRON-net/project-info) records the product decisions, and its [implementation checklist](https://github.com/CITRON-net/project-info/blob/main/TODO.md) defines the tasks.
 
