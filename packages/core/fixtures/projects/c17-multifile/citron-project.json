@@ -1,0 +1,19 @@
+{
+  "format": "citron-project",
+  "formatVersion": 0,
+  "projectId": "prj_3e1e0f9139fd77012d1d5774efab74eb",
+  "files": [
+    {
+      "id": "fil_d639a673435a0a4ba8c819b537446179",
+      "path": "main.c"
+    },
+    {
+      "id": "fil_4a259fb696aebd7b5f1de01678e7b4d2",
+      "path": "src/greet.c"
+    },
+    {
+      "id": "fil_d32e8235408165586dd2fbe8f147c7dd",
+      "path": "include/greet.h"
+    }
+  ]
+}

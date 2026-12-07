@@ -1,0 +1,19 @@
+{
+  "format": "citron-project",
+  "formatVersion": 0,
+  "projectId": "prj_b8897a356cde5e7e229d24454cf61c10",
+  "files": [
+    {
+      "id": "fil_8be6c667030fbb6756a4779169d5cb50",
+      "path": "main.cpp"
+    },
+    {
+      "id": "fil_901c4ee12b5ba4914bcfeecbc574bbdb",
+      "path": "shapes/shape.hpp"
+    },
+    {
+      "id": "fil_a2f8ffcc776c5d940361b4ea48d7c2eb",
+      "path": "shapes/shape.cpp"
+    }
+  ]
+}

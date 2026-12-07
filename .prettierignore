@@ -3,3 +3,6 @@ pnpm-lock.yaml
 
 # Experiments are frozen evaluation records with their own toolchain and lockfile
 experiments/
+
+# Round-trip fixtures must keep their exact bytes
+packages/core/fixtures/
