@@ -23,13 +23,18 @@ pnpm build   # production build in apps/ide/dist
 
 ## Checks
 
-| Command             | What it checks                                    |
-| ------------------- | ------------------------------------------------- |
-| `pnpm format:check` | Formatting with Prettier (`pnpm format` fixes it) |
-| `pnpm lint`         | ESLint; any warning fails                         |
-| `pnpm test`         | Unit tests with Vitest across the workspace       |
+| Command             | What it checks                                                             |
+| ------------------- | -------------------------------------------------------------------------- |
+| `pnpm format:check` | Formatting with Prettier (`pnpm format` fixes it)                          |
+| `pnpm lint`         | ESLint with type-aware rules; any warning fails                            |
+| `pnpm test`         | Unit tests with Vitest across the workspace                                |
+| `pnpm typecheck`    | Strict TypeScript across every project (`tsc --build`)                     |
+| `pnpm build`        | Production build                                                           |
+| `pnpm test:e2e`     | Playwright smoke test against the production build; run `pnpm build` first |
 
-GitHub Actions runs the same commands on every pull request and on pushes to `main`. A failure in any of them fails the check.
+GitHub Actions runs all of them on every pull request and on pushes to `main`. A failure in any of them fails the check.
+
+The first `pnpm test:e2e` on a machine needs a browser: run `pnpm --filter @citron/ide exec playwright install chromium`. The smoke test covers Chromium only until the browser target matrix is agreed (F-03).
 
 ## Workspace layout
 

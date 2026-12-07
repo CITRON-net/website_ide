@@ -7,15 +7,30 @@ import tseslint from "typescript-eslint";
 
 export default defineConfig(
   // Experiments are frozen evaluation records with their own toolchain and lockfile.
-  globalIgnores(["**/dist/", "**/coverage/", "experiments/"]),
+  globalIgnores([
+    "**/dist/",
+    "**/coverage/",
+    "**/playwright-report/",
+    "**/test-results/",
+    "experiments/",
+  ]),
   js.configs.recommended,
-  tseslint.configs.recommended,
+  tseslint.configs.strictTypeChecked,
   {
     files: ["**/*.{js,ts,tsx}"],
     languageOptions: {
       ecmaVersion: 2023,
       sourceType: "module",
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
     },
+  },
+  {
+    // JavaScript config files are not part of a TypeScript project.
+    files: ["**/*.js"],
+    extends: [tseslint.configs.disableTypeChecked],
   },
   {
     files: ["apps/ide/src/**/*.{ts,tsx}"],
@@ -25,7 +40,7 @@ export default defineConfig(
     extends: [reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
   },
   {
-    files: ["*.{js,ts}", "apps/*/*.{js,ts}", "packages/*/*.{js,ts}"],
+    files: ["*.{js,ts}", "apps/*/*.{js,ts}", "apps/*/e2e/**/*.ts", "packages/*/*.{js,ts}"],
     languageOptions: {
       globals: globals.node,
     },
