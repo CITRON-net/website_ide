@@ -18,10 +18,13 @@ export {
 } from "./manifest.ts";
 export { PINNED_C_BUNDLE } from "./pinned.ts";
 export {
+  BundleDownload,
   BundleError,
   loadVerifiedBundle,
   sha256Hex,
   type BundleErrorCode,
   type BundlePin,
+  type BundleProgress,
+  type DownloadOptions,
   type VerifiedBundle,
 } from "./verify.ts";

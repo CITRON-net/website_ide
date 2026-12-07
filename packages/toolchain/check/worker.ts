@@ -6,19 +6,19 @@
 import { ConsoleStdout, File, OpenFile, WASI } from "@bjorn3/browser_wasi_shim";
 import type { Tree } from "@yowasp/clang";
 import {
+  BundleDownload,
   BundleError,
   PINNED_C_BUNDLE,
   createToolchainFetch,
-  loadVerifiedBundle,
   overlayFiles,
   overlaysFor,
   type VerifiedBundle,
 } from "../src/index.ts";
-import type { CheckRequest, CheckResult, ProgramResult } from "./protocol.ts";
+import type { CheckMessage, CheckRequest, ProgramResult } from "./protocol.ts";
 
 interface WorkerScope {
   onmessage: ((event: MessageEvent<CheckRequest>) => void) | null;
-  postMessage(message: CheckResult): void;
+  postMessage(message: CheckMessage): void;
   fetch: typeof fetch;
 }
 const scope = globalThis as unknown as WorkerScope;
@@ -59,15 +59,34 @@ function toTree(files: ReadonlyMap<string, Uint8Array | string>): Tree {
   return root;
 }
 
-async function check(request: CheckRequest): Promise<CheckResult> {
+/** Kept across tries, so that "Try again" downloads only what is missing. */
+let download: BundleDownload | null = null;
+let controller: AbortController | null = null;
+
+async function load(baseUrl: string): Promise<CheckMessage> {
+  download ??= new BundleDownload(baseUrl, PINNED_C_BUNDLE, {
+    onProgress: (progress) => {
+      scope.postMessage({ kind: "progress", ...progress });
+    },
+    // Short waits keep the browser test fast; the default is 1 s, then 2 s.
+    retryDelayMs: 100,
+  });
+  controller = new AbortController();
   let bundle: VerifiedBundle;
   try {
-    bundle = await loadVerifiedBundle(request.baseUrl, PINNED_C_BUNDLE);
+    bundle = await download.load(controller.signal);
   } catch (error) {
     if (!(error instanceof BundleError)) throw error;
-    return { kind: "rejected", code: error.code, file: error.file, message: error.message };
+    if (error.code === "cancelled") return { kind: "cancelled", file: error.file };
+    const { code, file, message, retryable } = error;
+    return { kind: "rejected", code, file, message, retryable };
+  } finally {
+    controller = null;
   }
+  return build(bundle, baseUrl);
+}
 
+async function build(bundle: VerifiedBundle, baseUrl: string): Promise<CheckMessage> {
   // Activate: from here on, this worker can only fetch the verified files.
   scope.fetch = createToolchainFetch(bundle);
   const { Exit, commands } = await import("@yowasp/clang");
@@ -153,7 +172,7 @@ async function check(request: CheckRequest): Promise<CheckResult> {
   const version = await clang("clang", ["--version"], {});
   let otherFetch: string;
   try {
-    await fetch(request.baseUrl);
+    await fetch(baseUrl);
     otherFetch = "allowed";
   } catch (error) {
     otherFetch = `refused: ${String(error)}`;
@@ -173,9 +192,15 @@ async function check(request: CheckRequest): Promise<CheckResult> {
 }
 
 scope.onmessage = (event) => {
-  check(event.data).then(
-    (result) => {
-      scope.postMessage(result);
+  const request = event.data;
+  if (request.kind === "cancel") {
+    controller?.abort();
+    return;
+  }
+  if (controller !== null) return; // already downloading
+  load(request.baseUrl).then(
+    (message) => {
+      scope.postMessage(message);
     },
     (error: unknown) => {
       scope.postMessage({ kind: "error", message: String(error) });
