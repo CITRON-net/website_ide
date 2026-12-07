@@ -4,6 +4,7 @@
     { "path": "./tsconfig.node.json" },
     { "path": "./apps/ide" },
     { "path": "./packages/core" },
-    { "path": "./packages/c23-compat" }
+    { "path": "./packages/c23-compat" },
+    { "path": "./packages/toolchain" }
   ]
 }

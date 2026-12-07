@@ -1,0 +1,96 @@
+{
+  "$comment": "Licence texts shipped in the bundle's NOTICES.txt, in this order. Each file is an unmodified copy of `source` (dlmalloc-NOTICE.txt is lines 1-5 of malloc.c). `pnpm bundle` refuses a file whose SHA-256 differs from `sha256`, and any file in this folder that is not listed.",
+  "notices": [
+    {
+      "file": "yowasp-clang-LICENSE.txt",
+      "component": "YoWASP Clang/LLD packaging (@yowasp/clang 21.1.4-3), which builds the compiler files llvm.core*.wasm",
+      "license": "Apache-2.0 per its repository; its package.json says ISC (open question for F-07)",
+      "source": "https://github.com/YoWASP/clang/blob/HEAD/LICENSE.txt (fetched 2026-12-07; the package has no tag for 21.1.4-3)",
+      "sha256": "65c6633c2c9effa87f95bfe794d5da07bd3faab2814e4a0a15883e28ec4e543f"
+    },
+    {
+      "file": "llvm-LICENSE.txt",
+      "component": "LLVM 21.1.4, compiled into llvm.core.wasm",
+      "license": "Apache-2.0 WITH LLVM-exception",
+      "source": "https://github.com/llvm/llvm-project/blob/llvmorg-21.1.4/llvm/LICENSE.TXT",
+      "sha256": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee"
+    },
+    {
+      "file": "clang-LICENSE.txt",
+      "component": "Clang 21.1.4, compiled into llvm.core.wasm; Clang's built-in headers in sysroot-c.tar",
+      "license": "Apache-2.0 WITH LLVM-exception",
+      "source": "https://github.com/llvm/llvm-project/blob/llvmorg-21.1.4/clang/LICENSE.TXT",
+      "sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47"
+    },
+    {
+      "file": "lld-LICENSE.txt",
+      "component": "LLD (wasm-ld) 21.1.4, compiled into llvm.core.wasm",
+      "license": "Apache-2.0 WITH LLVM-exception",
+      "source": "https://github.com/llvm/llvm-project/blob/llvmorg-21.1.4/lld/LICENSE.TXT",
+      "sha256": "f7891568956e34643eb6a0db1462db30820d40d7266e2a78063f2fe233ece5a0"
+    },
+    {
+      "file": "compiler-rt-LICENSE.txt",
+      "component": "compiler-rt builtins 21.1.4 (libclang_rt.builtins.a in sysroot-c.tar), linked into compiled programs",
+      "license": "Apache-2.0 WITH LLVM-exception",
+      "source": "https://github.com/llvm/llvm-project/blob/llvmorg-21.1.4/compiler-rt/LICENSE.TXT",
+      "sha256": "1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d"
+    },
+    {
+      "file": "wasi-libc-LICENSE.txt",
+      "component": "wasi-libc 93bd1f6048b163ca9b12336a4758a6f5c11c908c (headers and libraries in sysroot-c.tar), linked into compiled programs",
+      "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT, with third-party parts listed below",
+      "source": "https://github.com/WebAssembly/wasi-libc/blob/93bd1f6048b163ca9b12336a4758a6f5c11c908c/LICENSE",
+      "sha256": "2711a8b5a5cdfef0e639f96c1aca12ae23d7d64a02d0507f1bdf14d2b27bbc3a"
+    },
+    {
+      "file": "wasi-libc-LICENSE-APACHE-LLVM.txt",
+      "component": "wasi-libc",
+      "license": "Apache-2.0 WITH LLVM-exception",
+      "source": "https://github.com/WebAssembly/wasi-libc/blob/93bd1f6048b163ca9b12336a4758a6f5c11c908c/LICENSE-APACHE-LLVM",
+      "sha256": "268872b9816f90fd8e85db5a28d33f8150ebb8dd016653fb39ef1f94f2686bc5"
+    },
+    {
+      "file": "wasi-libc-LICENSE-APACHE.txt",
+      "component": "wasi-libc",
+      "license": "Apache-2.0",
+      "source": "https://github.com/WebAssembly/wasi-libc/blob/93bd1f6048b163ca9b12336a4758a6f5c11c908c/LICENSE-APACHE",
+      "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+    },
+    {
+      "file": "wasi-libc-LICENSE-MIT.txt",
+      "component": "wasi-libc",
+      "license": "MIT",
+      "source": "https://github.com/WebAssembly/wasi-libc/blob/93bd1f6048b163ca9b12336a4758a6f5c11c908c/LICENSE-MIT",
+      "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+    },
+    {
+      "file": "musl-COPYRIGHT.txt",
+      "component": "musl, part of wasi-libc",
+      "license": "MIT",
+      "source": "https://github.com/WebAssembly/wasi-libc/blob/93bd1f6048b163ca9b12336a4758a6f5c11c908c/libc-top-half/musl/COPYRIGHT",
+      "sha256": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af"
+    },
+    {
+      "file": "cloudlibc-LICENSE.txt",
+      "component": "cloudlibc, part of wasi-libc",
+      "license": "BSD-2-Clause",
+      "source": "https://github.com/WebAssembly/wasi-libc/blob/93bd1f6048b163ca9b12336a4758a6f5c11c908c/libc-bottom-half/cloudlibc/LICENSE",
+      "sha256": "c8b789cf5a746611e6300a0cc7750dbf92b61912a709d04e639245f7290656d0"
+    },
+    {
+      "file": "musl-fts-COPYING.txt",
+      "component": "musl-fts, part of wasi-libc",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/WebAssembly/wasi-libc/blob/93bd1f6048b163ca9b12336a4758a6f5c11c908c/fts/musl-fts/COPYING",
+      "sha256": "55af87e4017668f54467a3380e7ebbac5e672d8c763bfe95e6fc882a6fdc4046"
+    },
+    {
+      "file": "dlmalloc-NOTICE.txt",
+      "component": "dlmalloc, the malloc of wasi-libc",
+      "license": "CC0-1.0",
+      "source": "https://github.com/WebAssembly/wasi-libc/blob/93bd1f6048b163ca9b12336a4758a6f5c11c908c/dlmalloc/src/malloc.c (lines 1-5)",
+      "sha256": "f80aba12fcd278868e69814d5b42e93fe91567ae4fd77a774f832162030986b8"
+    }
+  ]
+}

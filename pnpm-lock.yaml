@@ -183,12 +183,24 @@ settings:
 
 catalogs:
   default:
+    '@bjorn3/browser_wasi_shim':
+      specifier: 0.4.2
+      version: 0.4.2
+    '@playwright/test':
+      specifier: 1.65.2
+      version: 1.65.2
     '@types/node':
       specifier: 26.6.11
       version: 26.6.11
+    '@yowasp/clang':
+      specifier: 21.1.4-3
+      version: 21.1.4-3
     typescript:
       specifier: 6.0.3
       version: 6.0.3
+    vite:
+      specifier: 8.4.1
+      version: 8.4.1
     vitest:
       specifier: 5.1.2
       version: 5.1.2
@@ -238,7 +250,7 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@playwright/test':
-        specifier: 1.65.2
+        specifier: 'catalog:'
         version: 1.65.2
       '@types/node':
         specifier: 'catalog:'
@@ -256,7 +268,7 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
       vite:
-        specifier: 8.4.1
+        specifier: 'catalog:'
         version: 8.4.1(@types/node@26.6.11)
       vitest:
         specifier: 'catalog:'
@@ -265,13 +277,13 @@ importers:
   packages/c23-compat:
     devDependencies:
       '@bjorn3/browser_wasi_shim':
-        specifier: 0.4.2
+        specifier: 'catalog:'
         version: 0.4.2
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
       '@yowasp/clang':
-        specifier: 21.1.4-3
+        specifier: 'catalog:'
         version: 21.1.4-3
       typescript:
         specifier: 'catalog:'
@@ -288,6 +300,33 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11))
+
+  packages/toolchain:
+    devDependencies:
+      '@bjorn3/browser_wasi_shim':
+        specifier: 'catalog:'
+        version: 0.4.2
+      '@klisson/c23-compat':
+        specifier: workspace:*
+        version: link:../c23-compat
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.65.2
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      '@yowasp/clang':
+        specifier: 'catalog:'
+        version: 21.1.4-3
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.1(@types/node@26.6.11)
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11))

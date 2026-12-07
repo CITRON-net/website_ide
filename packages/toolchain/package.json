@@ -1,0 +1,27 @@
+{
+  "name": "@klisson/toolchain",
+  "private": true,
+  "description": "Pinned, digest-checked C toolchain bundle for the browser IDE: packaging, manifest and loader",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./vite-plugin": "./vite-plugin.ts"
+  },
+  "scripts": {
+    "build": "node scripts/bundle.ts && vite build --config check/vite.config.ts",
+    "bundle": "node scripts/bundle.ts",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@bjorn3/browser_wasi_shim": "catalog:",
+    "@klisson/c23-compat": "workspace:*",
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
+    "@yowasp/clang": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Klisson toolchain bundle check</title>
+    <!-- No favicon request: the test treats every failed request as an error. -->
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <h1>Klisson toolchain bundle check</h1>
+    <p>
+      Downloads the pinned C toolchain bundle, verifies it, then compiles and runs test programs.
+      Used by the WEB-02 browser test; not part of the IDE.
+    </p>
+    <p id="state" data-state="idle">idle</p>
+    <pre id="result"></pre>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
