@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.lib.tsbuildinfo",
+    // Runs in a browser page or worker and in Node.js: only fetch, streams and
+    // Web Crypto, which TypeScript declares in its DOM library. No Node.js types.
+    "lib": ["ES2023", "DOM"],
+    "types": [],
+    // Node.js runs scripts/bundle.ts, which imports these files, by stripping types.
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true
+  },
+  "include": ["src"]
+}

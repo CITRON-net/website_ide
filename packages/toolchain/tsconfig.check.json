@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.check.tsbuildinfo",
+    // The check page and its worker, built by Vite.
+    "lib": ["ES2023", "DOM"],
+    "types": [],
+    "allowImportingTsExtensions": true
+  },
+  "include": ["check"],
+  "exclude": ["check/vite.config.ts"]
+}

@@ -2,7 +2,7 @@
 
 C23 library functions that the browser C toolchain does not have yet, packaged so that each one can be removed on its own once the C library provides it.
 
-**Task:** REL-01a, proposed for the [implementation checklist](https://github.com/Klisson-net/project-info/blob/main/TODO.md). **Status:** not yet used by the IDE. The browser runtime that will load it is WEB-02 and WEB-05; [Using it from the runtime](#using-it-from-the-runtime) is the contract for them.
+**Task:** REL-01a, proposed for the [implementation checklist](https://github.com/Klisson-net/project-info/blob/main/TODO.md). **Status:** not yet used by the IDE. The C toolchain bundle ([`packages/toolchain`](../toolchain), WEB-02) ships it as `c23-compat.tar`; compiling from the IDE is WEB-05. [Using it from the runtime](#using-it-from-the-runtime) is the contract for them.
 
 ## Why it exists
 
@@ -128,17 +128,17 @@ units/memset_explicit/
    - Do not define a header's `__STDC_VERSION_*_H__` macro unless the header is then complete.
    - Where C23 leaves behaviour undefined and the unit chooses something, write it in a comment and test it.
    - Mark every file that ends up in programs `SPDX-License-Identifier: MIT-0` (see [Licence](#licence)).
-4. Run `pnpm check` and `pnpm crosscheck`, then `pnpm check --markdown > INVENTORY.md`, add the unit to [CONFORMANCE.md](CONFORMANCE.md) and its upstream patch to [UPSTREAM.md](UPSTREAM.md), and commit with the task ID.
+4. Run `pnpm check` and `pnpm crosscheck`, then `pnpm check --markdown > INVENTORY.md`, add the unit to [CONFORMANCE.md](CONFORMANCE.md) and its upstream patch to [UPSTREAM.md](UPSTREAM.md), re-pin the toolchain bundle (see [Updating a unit](#updating-a-unit)), and commit with the task ID.
 
 ## Updating a unit
 
-Edit its files and run `pnpm check`. If the output changes on purpose, update `test.expected.txt` and explain why in the commit. The archive's digest in `dist/manifest.json` changes with any source change, so the runtime picks up a new bundle (WEB-02).
+Edit its files and run `pnpm check`. If the output changes on purpose, update `test.expected.txt` and explain why in the commit. Any change to a unit changes the overlay, and with it the [toolchain bundle](../toolchain/README.md) that ships it: run `pnpm build`, then `pnpm --filter @klisson/toolchain bundle --update-pin`, and commit `packages/toolchain/src/pinned.ts` with the change.
 
 ## When the toolchain is upgraded
 
 This module must use the same `@yowasp/clang` version as the browser compiler (today 21.1.4-3, as in the WEB-01 experiment). To upgrade:
 
-1. Change the version of `@yowasp/clang` in this package's `package.json` to the compiler's new version, and run `pnpm install`.
+1. Change the version of `@yowasp/clang` in the workspace catalog (`pnpm-workspace.yaml`), which this package and the [toolchain bundle](../toolchain/README.md) share, and run `pnpm install`.
 2. Run `pnpm check`. Each difference from the recorded inventory is reported with what to do:
 
 | Message                                                                               | What it means                                   | What to do                                                                                                                                          |
@@ -147,7 +147,7 @@ This module must use the same `@yowasp/clang` version as the browser compiler (t
 | `inventory.ts "X": expected upstream "missing", found "hidden"` (or any other change) | The C library changed X, but no unit covers it. | Record the new status in `inventory.ts`. If X is now provided, the planned task for it may no longer be needed.                                     |
 | `units/U/test.c ... does not build cleanly` or a different output                     | The new compiler or library interacts with U.   | Read the diagnostic. A redeclaration conflict usually means the C library now declares the function: check its probe, then remove it from the unit. |
 
-3. When `pnpm check` passes, regenerate INVENTORY.md and commit everything together with the toolchain change.
+3. When `pnpm check` passes, regenerate INVENTORY.md, re-pin the toolchain bundle (see [Updating a unit](#updating-a-unit)) and commit everything together with the toolchain change.
 
 ## Removing a unit
 
@@ -155,7 +155,7 @@ When wasi-libc provides what a unit adds, `pnpm check` says so. Then:
 
 1. Delete the unit's folder, `units/<id>/`. If only some of its items are now provided, remove just those declarations, sources and test lines instead, and remove them from `provides`.
 2. In `inventory.ts`, set those items to `upstream: "provided"`.
-3. Run `pnpm check` and `pnpm check --markdown > INVENTORY.md`, update the unit table above, remove the unit from [CONFORMANCE.md](CONFORMANCE.md), and note the removal in the [check log](UPSTREAM.md#check-log).
+3. Run `pnpm check` and `pnpm check --markdown > INVENTORY.md`, update the unit table above, remove the unit from [CONFORMANCE.md](CONFORMANCE.md), note the removal in the [check log](UPSTREAM.md#check-log), and re-pin the toolchain bundle (see [Updating a unit](#updating-a-unit)).
 4. Commit with the task ID of the toolchain upgrade.
 
 Programs need no change: they keep including the standard header and calling the standard function, which now comes from the C library.

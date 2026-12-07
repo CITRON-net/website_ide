@@ -11,9 +11,9 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@bjorn3/browser_wasi_shim": "0.4.2",
+    "@bjorn3/browser_wasi_shim": "catalog:",
     "@types/node": "catalog:",
-    "@yowasp/clang": "21.1.4-3",
+    "@yowasp/clang": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

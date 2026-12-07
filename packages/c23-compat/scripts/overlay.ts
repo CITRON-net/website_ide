@@ -9,7 +9,8 @@
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   OVERLAY_ARCHIVE,
   OVERLAY_INCLUDE,
@@ -19,7 +20,7 @@ import {
   clangVersion,
   type Tree,
 } from "./toolchain.ts";
-import { PACKAGE_ROOT, type Unit } from "./units.ts";
+import type { Unit } from "./units.ts";
 
 /** -std values that get the overlay. Older editions must not see C23 names. */
 export const STANDARDS = ["c23", "c2y"] as const;
@@ -62,12 +63,16 @@ export interface Overlay {
 const encoder = new TextEncoder();
 const FRAGMENTS = "__klisson_c23compat";
 
-/** Version of @yowasp/clang this package is pinned to (and therefore checks). */
+/**
+ * Version of @yowasp/clang this package is checked with: the installed copy,
+ * pinned in the workspace catalog (pnpm-workspace.yaml).
+ */
 export function toolchainPackage(): string {
-  const pkg = JSON.parse(readFileSync(join(PACKAGE_ROOT, "package.json"), "utf8")) as {
-    devDependencies: Record<string, string>;
+  const bundle = fileURLToPath(import.meta.resolve("@yowasp/clang"));
+  const pkg = JSON.parse(readFileSync(join(dirname(bundle), "..", "package.json"), "utf8")) as {
+    version: string;
   };
-  return `@yowasp/clang ${pkg.devDependencies["@yowasp/clang"] ?? "unknown"}`;
+  return `@yowasp/clang ${pkg.version}`;
 }
 
 /** Converts flat "a/b/c" paths into a nested toolchain tree. */

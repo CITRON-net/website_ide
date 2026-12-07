@@ -23,18 +23,18 @@ pnpm build   # production build in apps/ide/dist
 
 ## Checks
 
-| Command             | What it checks                                                             |
-| ------------------- | -------------------------------------------------------------------------- |
-| `pnpm format:check` | Formatting with Prettier (`pnpm format` fixes it)                          |
-| `pnpm lint`         | ESLint with type-aware rules; any warning fails                            |
-| `pnpm test`         | Unit tests with Vitest across the workspace                                |
-| `pnpm typecheck`    | Strict TypeScript across every project (`tsc --build`)                     |
-| `pnpm build`        | Production build                                                           |
-| `pnpm test:e2e`     | Playwright smoke test against the production build; run `pnpm build` first |
+| Command             | What it checks                                                                |
+| ------------------- | ----------------------------------------------------------------------------- |
+| `pnpm format:check` | Formatting with Prettier (`pnpm format` fixes it)                             |
+| `pnpm lint`         | ESLint with type-aware rules; any warning fails                               |
+| `pnpm test`         | Unit tests with Vitest across the workspace                                   |
+| `pnpm typecheck`    | Strict TypeScript across every project (`tsc --build`)                        |
+| `pnpm build`        | Production build                                                              |
+| `pnpm test:e2e`     | Playwright browser tests against the production build; run `pnpm build` first |
 
 GitHub Actions runs all of them on every pull request and on pushes to `main`. A failure in any of them fails the check.
 
-The first `pnpm test:e2e` on a machine needs a browser: run `pnpm --filter @klisson/ide exec playwright install chromium`. The smoke test covers Chromium only until the browser target matrix is agreed (F-03).
+The first `pnpm test:e2e` on a machine needs a browser: run `pnpm --filter @klisson/ide exec playwright install chromium`. The browser tests (the IDE smoke test and the [toolchain bundle check](packages/toolchain/README.md#browser-check)) cover Chromium only until the browser target matrix is agreed (F-03).
 
 ## Workspace layout
 
@@ -43,6 +43,7 @@ The first `pnpm test:e2e` on a machine needs a browser: run `pnpm --filter @klis
 | `apps/ide`            | Browser IDE application (React, Vite, TypeScript)                            |
 | `packages/core`       | Portable project model: stable project and file IDs, manifest format         |
 | `packages/c23-compat` | C23 library functions that wasi-libc lacks, removable one by one             |
+| `packages/toolchain`  | Pinned, digest-checked C toolchain bundle and its loader (WEB-02)            |
 | `packages/*`          | Portable shared packages, added as tasks need them                           |
 | `experiments/*`       | Frozen evaluation records (WEB-01), each with its own toolchain and lockfile |
 

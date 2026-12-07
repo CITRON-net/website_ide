@@ -1,0 +1,86 @@
+# @klisson/toolchain
+
+The C toolchain bundle for the browser IDE: one versioned folder with the compiler, the C sysroot, the C23 compatibility overlay and their licences, described by a manifest that pins the size and SHA-256 of every file. The package also holds the loader that downloads a bundle and verifies it before anything uses it.
+
+**Task:** WEB-02 — Package pinned compiler, linker and sysroot, in the [implementation checklist](https://github.com/Klisson-net/project-info/blob/main/TODO.md). **Status:** the IDE does not load the bundle yet. Compiling from the IDE is WEB-05; download progress, cancellation and retry are WEB-03; caching is WEB-04; hosting is WEB-15.
+
+## What a bundle contains
+
+`pnpm bundle` writes `dist/bundle/<id>/`, for example `dist/bundle/c-yowasp-clang-21.1.4-3-69cdecae97ab/`:
+
+| File               | Role       | Contents                                                                                        | Size    | gzip    |
+| ------------------ | ---------- | ----------------------------------------------------------------------------------------------- | ------- | ------- |
+| `manifest.json`    |            | What the bundle is, and the size and SHA-256 of every file below                                | 3.9 KB  |         |
+| `llvm.core.wasm`   | `compiler` | Clang 21.1.4 and LLD, unchanged from `@yowasp/clang` 21.1.4-3                                   | 72.7 MB | 22.1 MB |
+| `llvm.core2-4`     | `compiler` | Three small modules of the same build (`llvm.core2.wasm`, `llvm.core3.wasm`, `llvm.core4.wasm`) | 44 KB   | 16 KB   |
+| `sysroot-c.tar`    | `sysroot`  | wasi-libc headers and libraries, Clang's own headers, compiler-rt; no C++ standard library      | 11.0 MB | 1.4 MB  |
+| `c23-compat.tar`   | `overlay`  | The [C23 compatibility module](../c23-compat), for `-std=c23` and `-std=c2y` only               | 47 KB   | 7 KB    |
+| `NOTICES.txt`      | `notices`  | Licence texts of everything above ([notices/](notices))                                         | 114 KB  | 11 KB   |
+| **Total download** |            |                                                                                                 | 84 MB   | 23.5 MB |
+
+Sizes are from `pnpm bundle` (gzip level 9). The C package's budget is 30 MB compressed ([architecture, "First targets"](https://github.com/Klisson-net/project-info/blob/main/docs/architecture.md)); `pnpm bundle` fails above it.
+
+**C only.** A project is C or C++, never both, so a C project must not download the C++ standard library. `sysroot-c.tar` is `@yowasp/clang`'s `llvm-resources.tar` with the C++-only entries left out ([scripts/sysroot.ts](scripts/sysroot.ts): libc++ headers and libraries, libc++ module sources and CUDA's C++ wrappers; 1,923 of 2,462 entries, 17.2 of 27.7 MB of file data). Every other entry is copied byte for byte and in order. The C++ add-on (WEB-11) will be packed from the entries left out.
+
+**Reproducible.** The same inputs give the same bytes: the compiler files are copied, the sysroot entries are copied, and the overlay archive is written with sorted paths, zero timestamps and fixed owners and modes ([src/tar.ts](src/tar.ts)). The bundle ID ends with the first 12 hexadecimal digits of a SHA-256 over every file's name and digest, so different content always gets a different folder.
+
+## Trust chain
+
+1. The app's own code, served from its origin under its Content Security Policy, contains the bundle ID and the SHA-256 of its `manifest.json` ([src/pinned.ts](src/pinned.ts), generated).
+2. `loadVerifiedBundle` downloads `<base>/<id>/manifest.json` and refuses it unless its SHA-256 is the pinned one. It then checks the manifest's structure strictly: known format and version, safe file names, one sysroot, licence notices, and no unknown keys.
+3. It downloads each file the manifest lists, stops reading as soon as a file is longer than declared, and refuses any file whose size or SHA-256 differs.
+4. It returns all files or throws a `BundleError` (`download`, `manifest-digest`, `manifest-invalid`, `file-size` or `file-digest`, with the file's name). Nothing is activated from a partial or altered bundle.
+
+A later task can replace the pinned digest with a signed manifest, so that the bundle can be updated without an app release (F-09, WEB-15).
+
+## Using a bundle
+
+`@yowasp/clang` fetches its files from URLs next to its own module. Two pieces make it use the verified bundle instead, and only it:
+
+- **[vite-plugin.ts](vite-plugin.ts)** (`yowaspAssets()`) rewrites those URLs in the app build to `klisson-toolchain:/<file>`, an address that no network request can reach. Vite therefore no longer copies the unverified toolchain (C++ library included) into the app, and nothing can download it by mistake. The build fails if `@yowasp/clang` ever locates its files differently.
+- **`createToolchainFetch(bundle)`** ([src/activate.ts](src/activate.ts)) answers those addresses from the verified files and refuses every other request. A dedicated compiler worker installs it as its global `fetch` and only then imports `@yowasp/clang`, which keeps that `fetch`. From then on the worker has no network access at all.
+
+For a project whose standard is in an overlay's `standards`, the runtime adds the overlay's files to the compiler's working directory (`overlayFiles` checks each against the manifest), its `compileFlags` to every compile step and its `linkInputs` after the program's objects on the link step ([C23 module contract](../c23-compat/README.md#using-it-from-the-runtime)).
+
+[check/worker.ts](check/worker.ts) shows the whole sequence.
+
+## Commands
+
+| Command                                                | What it does                                                                                              |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `pnpm --filter @klisson/toolchain bundle`              | Builds `dist/bundle/<id>/`, prints sizes, and fails if it is over budget or differs from `src/pinned.ts`. |
+| `pnpm --filter @klisson/toolchain bundle --update-pin` | The same, but rewrites `src/pinned.ts`. Commit it with the change that caused it.                         |
+| `pnpm --filter @klisson/toolchain build`               | `bundle`, then builds the check page in `dist/check/` with the bundle beside it.                          |
+| `pnpm --filter @klisson/toolchain test`                | Unit tests: manifest parser, loader, archive format, C sysroot split, Vite plugin, pin.                   |
+| `pnpm --filter @klisson/toolchain test:e2e`            | The browser check below. Run `build` first.                                                               |
+
+`bundle` needs the C23 module built first (`pnpm --filter @klisson/c23-compat build`); `pnpm build` at the root does both in order.
+
+**When the pin changes.** Any change to a bundled file changes the manifest, so `bundle` fails until `src/pinned.ts` is updated. That includes upgrading `@yowasp/clang` (also add its C library revision to `LIBC_BY_YOWASP` in [scripts/bundle.ts](scripts/bundle.ts) after checking it) and adding, changing or removing a C23 unit. Removing the C23 overlay altogether means deleting its entry in `scripts/bundle.ts`; the manifest format allows a bundle without overlays.
+
+## Browser check
+
+`pnpm test:e2e` serves `dist/check/` with `vite preview` and runs [e2e/bundle.e2e.ts](e2e/bundle.e2e.ts) in a fresh Chromium profile each time, under the same Content Security Policy the IDE will use:
+
+| Case                   | Expected                                                                                                                                                                                                                                      |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Clean download         | The manifest and its 7 files are each downloaded once, and nothing else; `clang --version` equals the manifest's; strict C17 hello world and a strict C23 `<stdbit.h>` program compile, link and run; the worker's other requests are refused |
+| Without the overlay    | The same C23 program fails with `'stdbit.h' file not found`                                                                                                                                                                                   |
+| C++ with the C bundle  | `#include <iostream>` fails with `'iostream' file not found`                                                                                                                                                                                  |
+| One bit changed        | `file-digest` on `sysroot-c.tar`; the toolchain's JavaScript is never loaded                                                                                                                                                                  |
+| One byte missing       | `file-size` on `llvm.core4.wasm`                                                                                                                                                                                                              |
+| Manifest edited        | `manifest-digest`; no other file is downloaded                                                                                                                                                                                                |
+| Manifest missing (404) | `download` on `manifest.json`                                                                                                                                                                                                                 |
+
+## Known limits
+
+- **Chromium only**, like WEB-01. Firefox and Safari follow with the browser matrix (F-03, WEB-05).
+- **No progress, cancellation, retry or cache yet.** Every load downloads 23.5 MB compressed. These are WEB-03 and WEB-04.
+- **Peak memory.** The loader holds the whole bundle (84 MB) until the toolchain has taken its copy. Measuring compiler memory is WEB-12.
+- **The URL rewrite depends on `@yowasp/clang`'s internals.** The Vite plugin and its unit test fail loudly if they change.
+- **The manifest is pinned, not signed.** A new bundle needs an app release until signed manifests exist.
+- **Licences.** `NOTICES.txt` covers what the bundle redistributes. The YoWASP packaging's licence is still an open question (its repository says Apache-2.0, its `package.json` ISC; F-07), and its licence text is from the repository's default branch because the package has no tag for 21.1.4-3. The notices for the app's own JavaScript, including the YoWASP runtime and `@bjorn3/browser_wasi_shim`, are F-07's.
+
+## Licence
+
+The scripts and loader are part of the Klisson platform: AGPL-3.0-or-later. The files in [notices/](notices) are unmodified licence texts of the third-party software they name.
