@@ -1,0 +1,38 @@
+# Citron browser IDE
+
+Citron is a planned, free C and C++ workspace that runs on your own computer. This repository holds the browser IDE and the portable TypeScript packages it shares with the desktop app and the Academy.
+
+**Current stage: workspace scaffold.** The app builds and opens a placeholder page. Editing, saving and running C or C++ are not available yet. The [project handbook](https://github.com/CITRON-net/project-info) records the product decisions, and its [implementation checklist](https://github.com/CITRON-net/project-info/blob/main/TODO.md) defines the tasks.
+
+## Requirements
+
+| Tool    | Version              | Where it is pinned                                                              |
+| ------- | -------------------- | ------------------------------------------------------------------------------- |
+| Node.js | 26.14.0 (Active LTS) | `.nvmrc`; `engines` accepts 26.14 or newer within Node 26                       |
+| pnpm    | 12.26.0              | `packageManager` in `package.json`, with its integrity hash in `pnpm-lock.yaml` |
+
+Node 26 no longer ships Corepack. Install pnpm with its [installation guide](https://pnpm.io/installation). An installed pnpm 10 or newer switches to the pinned release automatically.
+
+## Getting started
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev     # start the IDE at http://localhost:5173
+pnpm build   # production build in apps/ide/dist
+```
+
+## Workspace layout
+
+| Path            | Contents                                                                     |
+| --------------- | ---------------------------------------------------------------------------- |
+| `apps/ide`      | Browser IDE application (React, Vite, TypeScript)                            |
+| `packages/*`    | Portable shared packages, added as tasks need them                           |
+| `experiments/*` | Frozen evaluation records (WEB-01), each with its own toolchain and lockfile |
+
+Shared tool versions live in the `catalog` section of `pnpm-workspace.yaml`. The [repository and package map](https://github.com/CITRON-net/desktop-ide/blob/main/docs/repositories-and-packages.md) lists the proposed packages and the dependencies each may have.
+
+TypeScript stays on 6.0 until typescript-eslint supports TypeScript 7.
+
+## Contributing
+
+Follow the handbook's [incremental development policy](https://github.com/CITRON-net/project-info/blob/main/docs/development-workflow.md): one checklist task per change, with its tests and evidence. The licence for platform code, AGPL-3.0-or-later, is proposed in [handbook pull request 1](https://github.com/CITRON-net/project-info/pull/1) (F-08). This repository has no LICENSE file yet.
