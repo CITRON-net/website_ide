@@ -6,9 +6,9 @@ This repository holds the Klisson browser IDE and the portable TypeScript packag
 
 The project-wide instructions for every assistant (Claude, Codex, ChatGPT and others) are in the handbook repository:
 
-- [Shared agent instructions (AGENTS.md)](https://github.com/CITRON-net/project-info/blob/main/AGENTS.md): stack, reading order, rights and handoff rules. Read it before changing anything.
-- [Incremental development policy](https://github.com/CITRON-net/project-info/blob/main/docs/development-workflow.md): the mandatory "one brick at a time" workflow.
-- [Implementation checklist (TODO.md)](https://github.com/CITRON-net/project-info/blob/main/TODO.md): task IDs and their "done when" criteria.
+- [Shared agent instructions (AGENTS.md)](https://github.com/Klisson-net/project-info/blob/main/AGENTS.md): stack, reading order, rights and handoff rules. Read it before changing anything.
+- [Incremental development policy](https://github.com/Klisson-net/project-info/blob/main/docs/development-workflow.md): the mandatory "one brick at a time" workflow.
+- [Implementation checklist (TODO.md)](https://github.com/Klisson-net/project-info/blob/main/TODO.md): task IDs and their "done when" criteria.
 
 If you cannot open these links, stop and ask for the handbook instead of guessing its rules. Where this file and the central policy differ, the central policy wins.
 
@@ -33,17 +33,18 @@ pnpm build   # production build in apps/ide/dist
 
 CI (`.github/workflows/ci.yml`) runs all of these on every pull request. Run the ones your change touches, and report which ones you actually ran.
 
-| Command                                  | What it checks                                                  |
-| ---------------------------------------- | --------------------------------------------------------------- |
-| `pnpm format:check`                      | Prettier formatting, Markdown included (`pnpm format` fixes it) |
-| `pnpm lint`                              | ESLint with type-aware rules; any warning fails                 |
-| `pnpm test`                              | Vitest unit tests across the workspace                          |
-| `pnpm typecheck`                         | Strict TypeScript across every project (`tsc --build`)          |
-| `pnpm build`                             | Production build                                                |
-| `pnpm test:e2e`                          | Playwright smoke test in Chromium; run `pnpm build` first       |
-| `pnpm --filter @citron/c23-compat check` | C23 compatibility module against the pinned Clang and C library |
+| Command                                        | What it checks                                                                      |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `pnpm format:check`                            | Prettier formatting, Markdown included (`pnpm format` fixes it)                     |
+| `pnpm lint`                                    | ESLint with type-aware rules; any warning fails                                     |
+| `pnpm test`                                    | Vitest unit tests across the workspace                                              |
+| `pnpm typecheck`                               | Strict TypeScript across every project (`tsc --build`)                              |
+| `pnpm build`                                   | Production build                                                                    |
+| `pnpm test:e2e`                                | Playwright smoke test in Chromium; run `pnpm build` first                           |
+| `pnpm --filter @klisson/c23-compat check`      | C23 compatibility module against the pinned Clang and C library                     |
+| `pnpm --filter @klisson/c23-compat crosscheck` | C23 compatibility units compared with the native C library (needs a native `clang`) |
 
-The first `pnpm test:e2e` on a machine needs `pnpm --filter @citron/ide exec playwright install chromium`.
+The first `pnpm test:e2e` on a machine needs `pnpm --filter @klisson/ide exec playwright install chromium`.
 
 ## Repository rules
 
@@ -53,5 +54,3 @@ The first `pnpm test:e2e` on a machine needs `pnpm --filter @citron/ide exec pla
 - **C23 compatibility module.** Adding, updating or removing a unit follows `packages/c23-compat/README.md`. Its compiler version must match the browser compiler's.
 - **Pinned versions.** TypeScript stays on 6.0 until typescript-eslint supports 7. GitHub Actions are pinned by commit SHA. A dependency change needs its own task and review.
 - **Licences.** Platform code is AGPL-3.0-or-later (`LICENSE`). Files that end up inside compiled student programs, such as the C23 compatibility runtime, are MIT-0. Keep each file's licence as stated.
-
-Package names still use the former `@citron/` scope. The rename to Klisson is a separate task, so do not rename them as part of other work.
