@@ -51,4 +51,8 @@ TypeScript stays on 6.0 until typescript-eslint supports TypeScript 7.
 
 ## Contributing
 
-Follow the handbook's [incremental development policy](https://github.com/CITRON-net/project-info/blob/main/docs/development-workflow.md): one checklist task per change, with its tests and evidence. The licence for platform code, AGPL-3.0-or-later, is proposed in [handbook pull request 1](https://github.com/CITRON-net/project-info/pull/1) (F-08). This repository has no LICENSE file yet.
+Follow the handbook's [incremental development policy](https://github.com/CITRON-net/project-info/blob/main/docs/development-workflow.md): one checklist task per change, with its tests and evidence.
+
+## Licence
+
+This repository is licensed under the GNU Affero General Public License, version 3 or any later version (AGPL-3.0-or-later). See [LICENSE](LICENSE). Contributions are accepted under the same licence. The handbook explains [what each Citron licence covers and how to ask for commercial permissions](https://github.com/CITRON-net/project-info/blob/main/docs/source-and-permissions.md).
