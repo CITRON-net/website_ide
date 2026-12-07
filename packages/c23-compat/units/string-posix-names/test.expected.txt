@@ -1,0 +1,3 @@
+memccpy stops after '=': "key=", returns the next byte: 1
+memccpy without the byte returns a null pointer: 1
+strndup: "cit" "citron" ""

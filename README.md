@@ -38,12 +38,13 @@ The first `pnpm test:e2e` on a machine needs a browser: run `pnpm --filter @citr
 
 ## Workspace layout
 
-| Path            | Contents                                                                     |
-| --------------- | ---------------------------------------------------------------------------- |
-| `apps/ide`      | Browser IDE application (React, Vite, TypeScript)                            |
-| `packages/core` | Portable project model: stable project and file IDs, manifest format         |
-| `packages/*`    | Portable shared packages, added as tasks need them                           |
-| `experiments/*` | Frozen evaluation records (WEB-01), each with its own toolchain and lockfile |
+| Path                  | Contents                                                                     |
+| --------------------- | ---------------------------------------------------------------------------- |
+| `apps/ide`            | Browser IDE application (React, Vite, TypeScript)                            |
+| `packages/core`       | Portable project model: stable project and file IDs, manifest format         |
+| `packages/c23-compat` | C23 library functions that wasi-libc lacks, removable one by one             |
+| `packages/*`          | Portable shared packages, added as tasks need them                           |
+| `experiments/*`       | Frozen evaluation records (WEB-01), each with its own toolchain and lockfile |
 
 Shared tool versions live in the `catalog` section of `pnpm-workspace.yaml`. The [repository and package map](https://github.com/CITRON-net/desktop-ide/blob/main/docs/repositories-and-packages.md) lists the proposed packages and the dependencies each may have.
 

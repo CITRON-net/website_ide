@@ -31,6 +31,9 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm test
+      # Builds the C23 compatibility module with the pinned compiler and checks it
+      # against the C library (packages/c23-compat/README.md).
+      - run: pnpm --filter @citron/c23-compat check
 
   web:
     name: Typecheck, build and browser smoke test

@@ -1,0 +1,5 @@
+{
+  "title": "free_sized and free_aligned_sized",
+  "reference": "ISO/IEC 9899:2024, 7.24",
+  "provides": ["free_sized", "free_aligned_sized"]
+}
