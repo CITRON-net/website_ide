@@ -4,7 +4,7 @@
 
 #include <vector>
 
-namespace citron {
+namespace klisson {
 
 struct Square {
     double side;
@@ -12,4 +12,4 @@ struct Square {
 
 double total_area(const std::vector<Square>& squares);
 
-}  // namespace citron
+}  // namespace klisson

@@ -17,8 +17,19 @@ export interface UnitMetadata {
   readonly reference: string;
   /** Inventory item IDs this unit makes available (see inventory.ts). */
   readonly provides: readonly string[];
+  /**
+   * Every identifier that is not reserved (7.1.3) and that the unit's headers
+   * add, after brace expansion: "stdc_bit_floor{,_uc}" is stdc_bit_floor and
+   * stdc_bit_floor_uc. `pnpm check` verifies that the headers add exactly these.
+   */
+  readonly identifiers: readonly string[];
   /** Extra link arguments for this unit's own test, if any. */
   readonly testLinkFlags?: readonly string[];
+  /**
+   * Why the unit has no crosscheck.c: for example, the native C library used as
+   * the second implementation does not have the function yet.
+   */
+  readonly crossCheckSkipped?: string;
 }
 
 export interface Unit extends UnitMetadata {
@@ -34,10 +45,27 @@ export interface Unit extends UnitMetadata {
   readonly test: { readonly source: string; readonly expected: string };
   /** `fail-*.c` programs that must not compile, with the diagnostic they must show. */
   readonly failTests: ReadonlyMap<string, { readonly source: string; readonly expect: string }>;
+  /** `asm-*.c` programs whose -O2 assembly must match a regular expression. */
+  readonly asmTests: ReadonlyMap<string, { readonly source: string; readonly expect: RegExp }>;
+  /**
+   * `crosscheck.c`: a program that must print the same output with this unit
+   * (WebAssembly) and with a native C library that has the same functions.
+   */
+  readonly crossCheck: string | null;
 }
 
 const UNIT_ID = /^[a-z0-9][a-z0-9_-]*$/;
 const HEADER_NAME = /^[a-z0-9_]+\.h$/;
+
+/** Expands one "{a,b}" group per call, recursively: "x{,_y}" is "x" and "x_y". */
+export function expandBraces(pattern: string): string[] {
+  const match = /^([^{]*)\{([^{}]*)\}(.*)$/.exec(pattern);
+  if (match === null) return [pattern];
+  const [, head = "", options = "", tail = ""] = match;
+  return options.split(",").flatMap((option) => expandBraces(`${head}${option}${tail}`));
+}
+
+const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 const readDir = (dir: string): Map<string, string> => {
   const files = new Map<string, string>();
@@ -57,10 +85,29 @@ function parseMetadata(id: string, text: string): UnitMetadata {
   if (!strings(value.provides) || value.provides.length === 0) {
     throw new Error(`units/${id}/unit.json: "provides" must list at least one inventory item`);
   }
+  if (!strings(value.identifiers) || value.identifiers.length === 0) {
+    throw new Error(`units/${id}/unit.json: "identifiers" must list the names the unit adds`);
+  }
+  const identifiers = value.identifiers.flatMap(expandBraces);
+  const bad = identifiers.filter((name) => !IDENTIFIER.test(name));
+  if (bad.length > 0) throw new Error(`units/${id}/unit.json: not identifiers: ${bad.join(", ")}`);
+  if (new Set(identifiers).size !== identifiers.length) {
+    throw new Error(`units/${id}/unit.json: "identifiers" lists a name twice`);
+  }
   if (value.testLinkFlags !== undefined && !strings(value.testLinkFlags)) {
     throw new Error(`units/${id}/unit.json: "testLinkFlags" must be a list of strings`);
   }
-  const known = new Set(["title", "reference", "provides", "testLinkFlags"]);
+  if (value.crossCheckSkipped !== undefined && typeof value.crossCheckSkipped !== "string") {
+    throw new Error(`units/${id}/unit.json: "crossCheckSkipped" must be a string`);
+  }
+  const known = new Set([
+    "title",
+    "reference",
+    "provides",
+    "identifiers",
+    "testLinkFlags",
+    "crossCheckSkipped",
+  ]);
   const unknown = Object.keys(value).filter((key) => !known.has(key));
   if (unknown.length > 0)
     throw new Error(`units/${id}/unit.json: unknown fields ${unknown.join(", ")}`);
@@ -68,7 +115,11 @@ function parseMetadata(id: string, text: string): UnitMetadata {
     title: value.title,
     reference: value.reference,
     provides: value.provides,
+    identifiers,
     ...(value.testLinkFlags === undefined ? {} : { testLinkFlags: value.testLinkFlags }),
+    ...(value.crossCheckSkipped === undefined
+      ? {}
+      : { crossCheckSkipped: value.crossCheckSkipped }),
   };
 }
 
@@ -102,6 +153,23 @@ export function loadUnits(dir: string = UNITS_DIR): Unit[] {
         throw new Error(`units/${id}/${name}: missing "// expect-error: …" line`);
       failTests.set(name, { source, expect });
     }
+    const asmTests = new Map<string, { source: string; expect: RegExp }>();
+    for (const name of readdirSync(unitDir)
+      .filter((file) => /^asm-.*\.c$/.test(file))
+      .sort()) {
+      const source = readFileSync(join(unitDir, name), "utf8");
+      const expect = /^\/\/ expect-asm: (.+)$/m.exec(source)?.[1];
+      if (expect === undefined)
+        throw new Error(`units/${id}/${name}: missing "// expect-asm: <regular expression>" line`);
+      asmTests.set(name, { source, expect: new RegExp(expect) });
+    }
+    const crossCheckPath = join(unitDir, "crosscheck.c");
+    const crossCheck = existsSync(crossCheckPath) ? readFileSync(crossCheckPath, "utf8") : null;
+    if ((crossCheck === null) === (metadata.crossCheckSkipped === undefined)) {
+      throw new Error(
+        `units/${id}: add crosscheck.c, or explain in unit.json "crossCheckSkipped" why there is none (not both)`,
+      );
+    }
     units.push({
       id,
       dir: unitDir,
@@ -114,6 +182,8 @@ export function loadUnits(dir: string = UNITS_DIR): Unit[] {
         expected: readFileSync(join(unitDir, "test.expected.txt"), "utf8"),
       },
       failTests,
+      asmTests,
+      crossCheck,
     });
   }
   return units;

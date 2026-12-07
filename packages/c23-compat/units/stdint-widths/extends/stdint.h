@@ -1,10 +1,10 @@
 /* Width macros for the <stdint.h> types (C23). Unit "stdint-widths" of
- * Citron's C23 compatibility module: remove it once the C library defines
+ * Klisson's C23 compatibility module: remove it once the C library defines
  * them. The values are for wasm32-wasip1; the unit's test checks each one
  * against the type's size and maximum value.
  * SPDX-License-Identifier: MIT-0 */
-#ifndef __CITRON_C23COMPAT_STDINT_WIDTHS
-#define __CITRON_C23COMPAT_STDINT_WIDTHS
+#ifndef __KLISSON_C23COMPAT_STDINT_WIDTHS
+#define __KLISSON_C23COMPAT_STDINT_WIDTHS
 
 #define INT8_WIDTH 8
 #define UINT8_WIDTH 8

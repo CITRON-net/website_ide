@@ -1,5 +1,5 @@
 {
-  "name": "@citron/web-01-clang-wasm",
+  "name": "@klisson/web-01-clang-wasm",
   "version": "0.0.0",
   "private": true,
   "description": "WEB-01 experiment: Clang/LLD as WebAssembly compiles, links and runs a two-file C17 program in browser workers.",

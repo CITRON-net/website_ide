@@ -33,7 +33,10 @@ jobs:
       - run: pnpm test
       # Builds the C23 compatibility module with the pinned compiler and checks it
       # against the C library (packages/c23-compat/README.md).
-      - run: pnpm --filter @citron/c23-compat check
+      - run: pnpm --filter @klisson/c23-compat check
+      # Runs the same C programs against the runner's native glibc as a second
+      # implementation of the C23 functions (needs the preinstalled Clang 18).
+      - run: pnpm --filter @klisson/c23-compat crosscheck
 
   web:
     name: Typecheck, build and browser smoke test
@@ -51,7 +54,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm build
-      - run: pnpm --filter @citron/ide exec playwright install --with-deps chromium
+      - run: pnpm --filter @klisson/ide exec playwright install --with-deps chromium
       - run: pnpm test:e2e
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -1,8 +1,91 @@
-/* Test for unit "stdbit": every function against a bit-by-bit reference.
+/* Test for unit "stdbit" (C23 7.18): the C23 prototype of each of the 70
+ * functions, the types of the 14 type-generic results, every function against
+ * a bit-by-bit reference, one evaluation of each generic argument, and the
+ * macros. crosscheck.c compares the results with glibc's <stdbit.h>.
  * SPDX-License-Identifier: MIT-0 */
-#include <limits.h>
 #include <stdbit.h>
+#include <limits.h>
 #include <stdio.h>
+
+/* 7.18.1: these type names are available from <stdbit.h> alone (it is
+ * included first). */
+static_assert(sizeof(size_t) == sizeof(void *));
+static_assert(sizeof(int8_t) == 1 && sizeof(uint8_t) == 1 && sizeof(int16_t) == 2 && sizeof(uint16_t) == 2);
+static_assert(sizeof(int32_t) == 4 && sizeof(uint32_t) == 4 && sizeof(int64_t) == 8 && sizeof(uint64_t) == 8);
+static_assert(sizeof(int_least8_t) == 1 && sizeof(uint_least8_t) == 1 && sizeof(int_least16_t) == 2 &&
+              sizeof(uint_least16_t) == 2);
+static_assert(sizeof(int_least32_t) == 4 && sizeof(uint_least32_t) == 4 && sizeof(int_least64_t) == 8 &&
+              sizeof(uint_least64_t) == 8);
+
+/* 7.18.3 to 7.18.16: the typed functions, with their exact C23 types. */
+#define PROTOTYPE(name, suffix, result, argument)                                                    \
+  static_assert(_Generic(&stdc_##name##_##suffix, result (*)(argument): 1, default: 0),              \
+                #result " stdc_" #name "_" #suffix "(" #argument ")")
+#define PROTOTYPES(name, result)                                                                     \
+  PROTOTYPE(name, uc, result, unsigned char);                                                        \
+  PROTOTYPE(name, us, result, unsigned short);                                                       \
+  PROTOTYPE(name, ui, result, unsigned int);                                                         \
+  PROTOTYPE(name, ul, result, unsigned long);                                                        \
+  PROTOTYPE(name, ull, result, unsigned long long)
+PROTOTYPES(leading_zeros, unsigned int);
+PROTOTYPES(leading_ones, unsigned int);
+PROTOTYPES(trailing_zeros, unsigned int);
+PROTOTYPES(trailing_ones, unsigned int);
+PROTOTYPES(first_leading_zero, unsigned int);
+PROTOTYPES(first_leading_one, unsigned int);
+PROTOTYPES(first_trailing_zero, unsigned int);
+PROTOTYPES(first_trailing_one, unsigned int);
+PROTOTYPES(count_zeros, unsigned int);
+PROTOTYPES(count_ones, unsigned int);
+PROTOTYPES(has_single_bit, bool);
+PROTOTYPES(bit_width, unsigned int);
+#define SAME_TYPE_PROTOTYPES(name)                                                                   \
+  PROTOTYPE(name, uc, unsigned char, unsigned char);                                                 \
+  PROTOTYPE(name, us, unsigned short, unsigned short);                                               \
+  PROTOTYPE(name, ui, unsigned int, unsigned int);                                                   \
+  PROTOTYPE(name, ul, unsigned long, unsigned long);                                                 \
+  PROTOTYPE(name, ull, unsigned long long, unsigned long long)
+SAME_TYPE_PROTOTYPES(bit_floor);
+SAME_TYPE_PROTOTYPES(bit_ceil);
+
+/* Type-generic results: an unsigned integer type for counts (unsigned int,
+ * like glibc), bool for stdc_has_single_bit, and the argument's own type for
+ * stdc_bit_floor and stdc_bit_ceil, for every accepted argument type. */
+#define RESULT_TYPES(T)                                                                              \
+  static_assert(_Generic(stdc_leading_zeros((T)1), unsigned int: 1, default: 0));                     \
+  static_assert(_Generic(stdc_leading_ones((T)1), unsigned int: 1, default: 0));                      \
+  static_assert(_Generic(stdc_trailing_zeros((T)1), unsigned int: 1, default: 0));                    \
+  static_assert(_Generic(stdc_trailing_ones((T)1), unsigned int: 1, default: 0));                     \
+  static_assert(_Generic(stdc_first_leading_zero((T)1), unsigned int: 1, default: 0));                \
+  static_assert(_Generic(stdc_first_leading_one((T)1), unsigned int: 1, default: 0));                 \
+  static_assert(_Generic(stdc_first_trailing_zero((T)1), unsigned int: 1, default: 0));               \
+  static_assert(_Generic(stdc_first_trailing_one((T)1), unsigned int: 1, default: 0));                \
+  static_assert(_Generic(stdc_count_zeros((T)1), unsigned int: 1, default: 0));                       \
+  static_assert(_Generic(stdc_count_ones((T)1), unsigned int: 1, default: 0));                        \
+  static_assert(_Generic(stdc_has_single_bit((T)1), bool: 1, default: 0));                            \
+  static_assert(_Generic(stdc_bit_width((T)1), unsigned int: 1, default: 0));                         \
+  static_assert(_Generic(stdc_bit_floor((T)1), T: 1, default: 0));                                    \
+  static_assert(_Generic(stdc_bit_ceil((T)1), T: 1, default: 0))
+RESULT_TYPES(unsigned char);
+RESULT_TYPES(unsigned short);
+RESULT_TYPES(unsigned int);
+RESULT_TYPES(unsigned long);
+RESULT_TYPES(unsigned long long);
+RESULT_TYPES(unsigned _BitInt(8));
+RESULT_TYPES(unsigned _BitInt(16));
+RESULT_TYPES(unsigned _BitInt(32));
+RESULT_TYPES(unsigned _BitInt(64));
+
+/* 7.18.1 and 7.18.2: the macros are integer constant expressions usable in #if. */
+#if __STDC_VERSION_STDBIT_H__ != 202311L
+#error "__STDC_VERSION_STDBIT_H__ must be 202311L"
+#endif
+#if __STDC_ENDIAN_LITTLE__ == __STDC_ENDIAN_BIG__
+#error "the endian macros must differ"
+#endif
+#if __STDC_ENDIAN_NATIVE__ != __STDC_ENDIAN_LITTLE__
+#error "WebAssembly is little-endian"
+#endif
 
 static unsigned long failures;
 
@@ -120,18 +203,27 @@ int main(void) {
   printf("unsigned _BitInt(16) 0x0300: leading zeros %u, floor 0x%x, ceil 0x%x\n", stdc_leading_zeros(b),
          (unsigned)stdc_bit_floor(b), (unsigned)stdc_bit_ceil(b));
 
-  /* The generic argument is evaluated once. */
+  /* The generic argument is evaluated once, by every generic function. */
   unsigned counter = 6;
   unsigned ones = stdc_count_ones(counter++);
   printf("count_ones(6) = %u, counter after the call = %u\n", ones, counter);
+  unsigned long long evaluations = 0;
+  (void)stdc_leading_zeros(evaluations++); (void)stdc_leading_ones(evaluations++);
+  (void)stdc_trailing_zeros(evaluations++); (void)stdc_trailing_ones(evaluations++);
+  (void)stdc_first_leading_zero(evaluations++); (void)stdc_first_leading_one(evaluations++);
+  (void)stdc_first_trailing_zero(evaluations++); (void)stdc_first_trailing_one(evaluations++);
+  (void)stdc_count_zeros(evaluations++); (void)stdc_count_ones(evaluations++);
+  (void)stdc_has_single_bit(evaluations++); (void)stdc_bit_width(evaluations++);
+  (void)stdc_bit_floor(evaluations++); (void)stdc_bit_ceil(evaluations++);
+  printf("14 generic calls evaluated their argument %llu times\n", evaluations);
+
+  /* The typed functions are real functions, usable through a pointer (7.1.4). */
+  unsigned (*typed)(unsigned long) = stdc_leading_zeros_ul;
+  printf("typed function through a pointer: %u\n", typed(1ul));
 
   printf("__STDC_VERSION_STDBIT_H__ = %ld\n", (long)__STDC_VERSION_STDBIT_H__);
   printf("native byte order is little endian: %d\n", __STDC_ENDIAN_NATIVE__ == __STDC_ENDIAN_LITTLE__);
   static_assert(__STDC_ENDIAN_LITTLE__ != __STDC_ENDIAN_BIG__);
 
-  /* <stdbit.h> makes uint32_t and size_t available. */
-  uint32_t u32 = 1;
-  size_t size = sizeof u32;
-  printf("uint32_t and size_t available: %zu\n", size);
   return failures == 0 ? 0 : 1;
 }

@@ -1,3 +1,4 @@
 cleared: 1, returns its first argument: 1
 bytes: 1 255 255 4
-zero length leaves them: 1
+zero length returns s: 1, and leaves the bytes: 1
+2601 starts, lengths and values compared with memset: 0 mismatches

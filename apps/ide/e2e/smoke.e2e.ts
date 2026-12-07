@@ -11,9 +11,9 @@ test("the production build opens the IDE page without errors", async ({ page }) 
 
   await page.goto("/");
 
-  await expect(page).toHaveTitle("Citron IDE");
+  await expect(page).toHaveTitle("Klisson IDE");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.getByRole("heading", { level: 1, name: "Citron IDE" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Klisson IDE" })).toBeVisible();
   await expect(page.getByText("running C or C++ are not available yet")).toBeVisible();
   expect(errors).toEqual([]);
 });

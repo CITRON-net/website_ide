@@ -18,7 +18,7 @@ const encoder = new TextEncoder();
 
 function manifestText(overrides: Record<string, unknown> = {}): string {
   return JSON.stringify({
-    format: "citron-project",
+    format: "klisson-project",
     formatVersion: 0,
     projectId: PROJECT_ID,
     files: [
@@ -41,7 +41,7 @@ describe("parseProjectManifest", () => {
     expect(result).toEqual({
       ok: true,
       value: {
-        format: "citron-project",
+        format: "klisson-project",
         formatVersion: 0,
         projectId: PROJECT_ID,
         files: [
@@ -58,14 +58,14 @@ describe("parseProjectManifest", () => {
 
   it.each([
     ["an array", "[]"],
-    ["a string", '"citron-project"'],
+    ["a string", '"klisson-project"'],
     ["null", "null"],
   ])("reports a manifest that is %s", (_, text) => {
     expect(issueSummary(parseProjectManifest(text))).toEqual([["invalid-manifest", ""]]);
   });
 
   it("stops at a foreign format without reporting its other fields", () => {
-    const result = parseProjectManifest(manifestText({ format: "citron-notebook", extra: true }));
+    const result = parseProjectManifest(manifestText({ format: "klisson-notebook", extra: true }));
 
     expect(issueSummary(result)).toEqual([["unsupported-format", "/format"]]);
   });
@@ -207,7 +207,7 @@ describe("serializeProjectManifest", () => {
       ok: true,
       value: [
         "{",
-        '  "format": "citron-project",',
+        '  "format": "klisson-project",',
         '  "formatVersion": 0,',
         `  "projectId": "${PROJECT_ID}",`,
         '  "files": [',

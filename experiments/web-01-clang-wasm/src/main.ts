@@ -135,7 +135,7 @@ async function compileAndRun(files: SourceFiles, profile: Profile): Promise<Outc
   if (!compiler) {
     compiler = new Worker(new URL("./compiler.worker.ts", import.meta.url), {
       type: "module",
-      name: "citron-web01-compiler",
+      name: "klisson-web01-compiler",
     });
   }
   const worker = compiler;
@@ -169,7 +169,7 @@ async function compileAndRun(files: SourceFiles, profile: Profile): Promise<Outc
   setState("running", "Running…");
   const runner = new Worker(new URL("./runner.worker.ts", import.meta.url), {
     type: "module",
-    name: "citron-web01-runner",
+    name: "klisson-web01-runner",
   });
   try {
     const ran = await exchange<RunnerMessage>(runner, { kind: "run", wasm }, [wasm.buffer], RUN_DEADLINE_MS, () => false);

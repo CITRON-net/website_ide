@@ -98,10 +98,11 @@ async function probeFunctions(
   // until the linker, so an undefined function fails to link.
   const top = names
     .map(
-      (name, index) => `static typeof(&${name}) volatile citron_probe_${String(index)} = &${name};`,
+      (name, index) =>
+        `static typeof(&${name}) volatile klisson_probe_${String(index)} = &${name};`,
     )
     .join("\n");
-  const body = names.map((_, index) => `(void)citron_probe_${String(index)};`).join(" ");
+  const body = names.map((_, index) => `(void)klisson_probe_${String(index)};`).join(" ");
   const source = program([item.header], top, body);
   const build = await buildProgram(source, { ...options, flags: STRICT });
   if (build.linked) return { status: "provided", detail: "" };
@@ -143,7 +144,7 @@ export async function runProbe(item: InventoryItem, options: ProbeOptions): Prom
     }
     case "types": {
       const checks = probe.names
-        .map((name, index) => `typedef ${name} citron_probe_type_${String(index)};`)
+        .map((name, index) => `typedef ${name} klisson_probe_type_${String(index)};`)
         .join("\n");
       const build = await buildProgram(program([item.header], checks, ""), {
         ...options,
