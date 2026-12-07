@@ -64,7 +64,7 @@ Properties that `pnpm check` verifies on every run:
 - **Strict C23 is respected.** Every unit's test compiles with `-std=c23` and `-std=c2y`, `-pedantic-errors -Wall -Wextra -Werror`.
 - **The headers match C23 exactly.** Each function has its C23 type, each header declares exactly the names C23 lists for it (plus reserved ones), a program may define ordinary names as macros before including it, and it can be included in any order and more than once.
 
-`pnpm crosscheck` also compares the results with a second implementation, the native glibc. [CONFORMANCE.md](CONFORMANCE.md) maps each C23 requirement to the check that covers it, with the results of planting deliberate faults and the limits of the checks.
+`pnpm crosscheck` also compares the results with a second implementation, the native glibc. [CONFORMANCE.md](CONFORMANCE.md) maps each C23 requirement to the check that covers it, with the results of planting deliberate faults and the limits of the checks. [UPSTREAM.md](UPSTREAM.md) tracks each unit's upstream patch and holds the quarterly check log.
 
 ## Commands
 
@@ -128,7 +128,7 @@ units/memset_explicit/
    - Do not define a header's `__STDC_VERSION_*_H__` macro unless the header is then complete.
    - Where C23 leaves behaviour undefined and the unit chooses something, write it in a comment and test it.
    - Mark every file that ends up in programs `SPDX-License-Identifier: MIT-0` (see [Licence](#licence)).
-4. Run `pnpm check` and `pnpm crosscheck`, then `pnpm check --markdown > INVENTORY.md`, add the unit to [CONFORMANCE.md](CONFORMANCE.md), and commit with the task ID.
+4. Run `pnpm check` and `pnpm crosscheck`, then `pnpm check --markdown > INVENTORY.md`, add the unit to [CONFORMANCE.md](CONFORMANCE.md) and its upstream patch to [UPSTREAM.md](UPSTREAM.md), and commit with the task ID.
 
 ## Updating a unit
 
@@ -155,7 +155,7 @@ When wasi-libc provides what a unit adds, `pnpm check` says so. Then:
 
 1. Delete the unit's folder, `units/<id>/`. If only some of its items are now provided, remove just those declarations, sources and test lines instead, and remove them from `provides`.
 2. In `inventory.ts`, set those items to `upstream: "provided"`.
-3. Run `pnpm check` and `pnpm check --markdown > INVENTORY.md`, update the unit table above, and remove the unit from [CONFORMANCE.md](CONFORMANCE.md).
+3. Run `pnpm check` and `pnpm check --markdown > INVENTORY.md`, update the unit table above, remove the unit from [CONFORMANCE.md](CONFORMANCE.md), and note the removal in the [check log](UPSTREAM.md#check-log).
 4. Commit with the task ID of the toolchain upgrade.
 
 Programs need no change: they keep including the standard header and calling the standard function, which now comes from the C library.
