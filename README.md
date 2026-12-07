@@ -21,6 +21,16 @@ pnpm dev     # start the IDE at http://localhost:5173
 pnpm build   # production build in apps/ide/dist
 ```
 
+## Checks
+
+| Command             | What it checks                                    |
+| ------------------- | ------------------------------------------------- |
+| `pnpm format:check` | Formatting with Prettier (`pnpm format` fixes it) |
+| `pnpm lint`         | ESLint; any warning fails                         |
+| `pnpm test`         | Unit tests with Vitest across the workspace       |
+
+GitHub Actions runs the same commands on every pull request and on pushes to `main`. A failure in any of them fails the check.
+
 ## Workspace layout
 
 | Path            | Contents                                                                     |
