@@ -2,7 +2,7 @@
 
 Klisson (pronounced "K-Li-SSON") is a planned, free C and C++ workspace that runs on your own computer. This repository holds the browser IDE and the portable TypeScript packages it shares with the desktop app and the Academy.
 
-**Current stage: workspace scaffold.** The app builds and opens a placeholder page. Editing, saving and running C or C++ are not available yet. The [project handbook](https://github.com/CITRON-net/project-info) records the product decisions, and its [implementation checklist](https://github.com/CITRON-net/project-info/blob/main/TODO.md) defines the tasks.
+**Current stage: workspace scaffold.** The app builds and opens a placeholder page. Editing, saving and running C or C++ are not available yet. The [project handbook](https://github.com/Klisson-net/project-info) records the product decisions, and its [implementation checklist](https://github.com/Klisson-net/project-info/blob/main/TODO.md) defines the tasks.
 
 ## Requirements
 
@@ -46,14 +46,14 @@ The first `pnpm test:e2e` on a machine needs a browser: run `pnpm --filter @klis
 | `packages/*`          | Portable shared packages, added as tasks need them                           |
 | `experiments/*`       | Frozen evaluation records (WEB-01), each with its own toolchain and lockfile |
 
-Shared tool versions live in the `catalog` section of `pnpm-workspace.yaml`. The [repository and package map](https://github.com/CITRON-net/desktop-ide/blob/main/docs/repositories-and-packages.md) lists the proposed packages and the dependencies each may have.
+Shared tool versions live in the `catalog` section of `pnpm-workspace.yaml`. The [repository and package map](https://github.com/Klisson-net/desktop-ide/blob/main/docs/repositories-and-packages.md) lists the proposed packages and the dependencies each may have.
 
 TypeScript stays on 6.0 until typescript-eslint supports TypeScript 7.
 
 ## Contributing
 
-Follow the handbook's [incremental development policy](https://github.com/CITRON-net/project-info/blob/main/docs/development-workflow.md): one checklist task per change, with its tests and evidence.
+Follow the handbook's [incremental development policy](https://github.com/Klisson-net/project-info/blob/main/docs/development-workflow.md): one checklist task per change, with its tests and evidence.
 
 ## Licence
 
-This repository is licensed under the GNU Affero General Public License, version 3 or any later version (AGPL-3.0-or-later). See [LICENSE](LICENSE). Contributions are accepted under the same licence. The handbook explains [what each Klisson licence covers and how to ask for commercial permissions](https://github.com/CITRON-net/project-info/blob/main/docs/source-and-permissions.md).
+This repository is licensed under the GNU Affero General Public License, version 3 or any later version (AGPL-3.0-or-later). See [LICENSE](LICENSE). Contributions are accepted under the same licence. The handbook explains [what each Klisson licence covers and how to ask for commercial permissions](https://github.com/Klisson-net/project-info/blob/main/docs/source-and-permissions.md).

@@ -2,7 +2,7 @@
 
 C23 library functions that the browser C toolchain does not have yet, packaged so that each one can be removed on its own once the C library provides it.
 
-**Task:** REL-01a, proposed for the [implementation checklist](https://github.com/CITRON-net/project-info/blob/main/TODO.md). **Status:** not yet used by the IDE. The browser runtime that will load it is WEB-02 and WEB-05; [Using it from the runtime](#using-it-from-the-runtime) is the contract for them.
+**Task:** REL-01a, proposed for the [implementation checklist](https://github.com/Klisson-net/project-info/blob/main/TODO.md). **Status:** not yet used by the IDE. The browser runtime that will load it is WEB-02 and WEB-05; [Using it from the runtime](#using-it-from-the-runtime) is the contract for them.
 
 ## Why it exists
 
