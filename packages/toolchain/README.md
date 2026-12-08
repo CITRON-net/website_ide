@@ -1,8 +1,8 @@
 # @klisson/toolchain
 
-The C toolchain bundle for the browser IDE: one versioned folder with the compiler, the C sysroot, the C23 compatibility overlay and their licences, described by a manifest that pins the size and SHA-256 of every file. The package also holds the loader that downloads a bundle and verifies it before anything uses it.
+The C toolchain bundle for the browser IDE: one versioned folder with the compiler, the C sysroot, the C23 compatibility overlay and their licences, described by a manifest that pins the size and SHA-256 of every file. The package also holds the loader that downloads a bundle, verifies it before anything uses it, and keeps the verified files in the browser for the next visit.
 
-**Tasks:** WEB-02 — Package pinned compiler, linker and sysroot, and WEB-03 — Add download progress, cancellation and retry, in the [implementation checklist](https://github.com/Klisson-net/project-info/blob/main/TODO.md). **Status:** the IDE does not load the bundle yet. Compiling from the IDE is WEB-05; caching is WEB-04; hosting is WEB-15.
+**Tasks:** WEB-02 — Package pinned compiler, linker and sysroot, WEB-03 — Add download progress, cancellation and retry, and WEB-04 — Cache compiler assets separately from source, in the [implementation checklist](https://github.com/Klisson-net/project-info/blob/main/TODO.md). **Status:** the IDE does not load the bundle yet. Compiling from the IDE is WEB-05; hosting and updates are WEB-15.
 
 ## What a bundle contains
 
@@ -37,11 +37,21 @@ A later task can replace the pinned digest with a signed manifest, so that the b
 
 `new BundleDownload(baseUrl, pin, options).load(signal)` is the same download with control over it ([src/verify.ts](src/verify.ts)); `loadVerifiedBundle` is a one-shot shortcut.
 
-- **Progress.** `onProgress` receives the file being downloaded, its attempt number and the bytes received out of the bundle's total, from the manifest to the last byte. The total is 0 until the manifest is verified.
+- **Progress.** `onProgress` receives the file being loaded, its attempt number, the bytes received out of the bundle's total, from the manifest to the last byte, and its `source`: `network` while it downloads, `cache` once if it came from the cache below. The total is 0 until the manifest is verified.
 - **Cancellation.** Aborting the `AbortSignal` stops the current request, a retry wait or a read within one chunk, and `load` rejects with `cancelled`.
 - **Automatic retries.** A network failure, an interrupted or short download, and HTTP 408, 429 or 5xx are retried twice per file, after 1 s and then 2 s (`retries`, `retryDelayMs`). A wrong digest, a file longer than declared, a changed manifest and other HTTP errors are not retried: the same server would send the same answer. `BundleError.retryable` tells the app whether offering "Try again" makes sense.
 - **Trying again.** Calling `load` again on the same `BundleDownload` keeps the verified manifest and files and downloads only the rest, starting the interrupted file from its beginning. Only one `load` runs at a time.
 - **Never half a bundle.** `load` resolves only when every file is verified. A cancelled or failed download leaves nothing for the compiler to use, and the download runs in a worker, apart from the page and its documents.
+
+## Cache between visits
+
+With `store: cacheStorageStore()`, a `BundleDownload` keeps the verified bundle in the browser and uses it again on later visits ([src/cache.ts](src/cache.ts)).
+
+- **Apart from documents.** The files go into a Cache Storage cache of their own, `klisson-toolchain`, under keys such as `https://toolchain.klisson.invalid/<bundle ID>/<file>`, a reserved domain that no request reaches. Documents will be kept elsewhere, in OPFS and IndexedDB (IDE-11, IDE-21). Clearing this cache never touches them, and if the browser evicts it, the next visit simply downloads again.
+- **Checked going in and coming out.** Only verified files are stored. On every load, the stored manifest must have the pinned SHA-256, and each stored file must have the manifest's size and SHA-256. Stored files are read with the same size limit as downloads. A copy that fails is deleted and downloaded again, and the other stored files are still used.
+- **Warm load.** When the whole bundle is stored and intact, `load` makes no request at all.
+- **Versions never mix.** Keys start with the bundle ID, and every file is checked against the pinned manifest anyway.
+- **Store failures are not errors.** Without Cache Storage (outside a secure context, or when the browser refuses it) or when storage is full, the loader downloads as before.
 
 ## Using a bundle
 
@@ -61,7 +71,7 @@ For a project whose standard is in an overlay's `standards`, the runtime adds th
 | `pnpm --filter @klisson/toolchain bundle`              | Builds `dist/bundle/<id>/`, prints sizes, and fails if it is over budget or differs from `src/pinned.ts`. |
 | `pnpm --filter @klisson/toolchain bundle --update-pin` | The same, but rewrites `src/pinned.ts`. Commit it with the change that caused it.                         |
 | `pnpm --filter @klisson/toolchain build`               | `bundle`, then builds the check page in `dist/check/` with the bundle beside it.                          |
-| `pnpm --filter @klisson/toolchain test`                | Unit tests: manifest parser, loader, archive format, C sysroot split, Vite plugin, pin.                   |
+| `pnpm --filter @klisson/toolchain test`                | Unit tests: manifest parser, loader, cache, archive format, C sysroot split, Vite plugin, pin.            |
 | `pnpm --filter @klisson/toolchain test:e2e`            | The browser check below. Run `build` first.                                                               |
 
 `bundle` needs the C23 module built first (`pnpm --filter @klisson/c23-compat build`); `pnpm build` at the root does both in order.
@@ -70,7 +80,7 @@ For a project whose standard is in an overlay's `standards`, the runtime adds th
 
 ## Browser check
 
-`pnpm test:e2e` serves `dist/check/` with `vite preview` and runs [e2e/bundle.e2e.ts](e2e/bundle.e2e.ts) in a fresh Chromium profile each time, under the same Content Security Policy the IDE will use:
+`pnpm test:e2e` serves `dist/check/` with `vite preview` and runs [e2e/bundle.e2e.ts](e2e/bundle.e2e.ts) in a fresh Chromium profile for each case, under the same Content Security Policy the IDE will use:
 
 | Case                   | Expected                                                                                                                                                                                                                                      |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -84,11 +94,16 @@ For a project whose standard is in an overlay's `standards`, the runtime adds th
 | Cancel, then Try again | Cancelled while `sysroot-c.tar` is downloading: the draft typed in the page and the page itself are unchanged and the toolchain is not loaded; Try again downloads only `sysroot-c.tar` and the rest, then builds                             |
 | Connection reset       | `llvm.core3.wasm` fails once and is retried automatically; everything else is downloaded once                                                                                                                                                 |
 | Server busy (503) ×3   | Rejected as retryable after the automatic retries; Try again downloads only `NOTICES.txt`, then builds                                                                                                                                        |
+| Second visit           | After a reload, no bundle file is requested: all 8 come verified from the `klisson-toolchain` cache, the only cache the page created, and C17 and C23 still build                                                                             |
+| Damaged cache          | One bit changed in the cached `sysroot-c.tar`, one byte cut from `llvm.core2.wasm` and a space added to the manifest: after a reload only those three are downloaded again, and the visit after that downloads nothing                        |
 
 ## Known limits
 
 - **Chromium only**, like WEB-01. Firefox and Safari follow with the browser matrix (F-03, WEB-05).
-- **No cache yet.** Every page load downloads 23.5 MB compressed, and verified files are kept only in memory between tries. Caching is WEB-04.
+- **Older bundles stay cached.** A new bundle ID does not remove the previous bundle's files. Removing them, while keeping the last usable bundle during an update, is WEB-15.
+- **The page itself is not cached.** A warm load still needs the server for the app's HTML and JavaScript. Working offline is WEB-13 and WEB-15.
+- **Secure contexts only.** Cache Storage needs HTTPS or `localhost`; elsewhere every visit downloads the bundle.
+- **Checking costs time.** Every load hashes the 84 MB bundle again, cached or not. Load times on classroom hardware are WEB-13's.
 - **Drafts.** The IDE does not save drafts yet (IDE-11). The browser check shows that a cancelled or failed download leaves the page and an unsaved draft in it untouched, which is what WEB-03 requires of the download; persistence itself is tested with IDE-11.
 - **No partial-file resume.** An interrupted file is downloaded again from its start, not with an HTTP range request.
 - **Peak memory.** The loader holds the whole bundle (84 MB) until the toolchain has taken its copy. Measuring compiler memory is WEB-12.

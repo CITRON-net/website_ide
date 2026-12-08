@@ -38,5 +38,7 @@ export type CheckMessage =
       readonly cxx: ProgramResult;
       /** What happened when the compiler worker tried an ordinary fetch afterwards. */
       readonly otherFetch: string;
+      /** Where each file came from: downloaded, or verified from the browser cache. */
+      readonly sources: Readonly<Record<string, BundleProgress["source"]>>;
     }
   | { readonly kind: "error"; readonly message: string };

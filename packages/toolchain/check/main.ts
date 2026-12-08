@@ -14,6 +14,12 @@ const retry = element("retry", HTMLButtonElement);
 
 const megabytes = (bytes: number): string => (bytes / 1e6).toFixed(1);
 
+/** Says so when the whole bundle came from the browser cache. */
+const readyText = (sources: Readonly<Record<string, string>>): string =>
+  Object.values(sources).every((source) => source === "cache")
+    ? "Compiler ready, from the browser cache"
+    : "Compiler ready";
+
 function setState(kind: string, text: string): void {
   state.textContent = kind;
   state.dataset["state"] = kind;
@@ -42,11 +48,13 @@ worker.onmessage = (event: MessageEvent<CheckMessage>) => {
       progress.value = message.doneBytes;
       progress.dataset["file"] = message.file;
       progress.dataset["attempt"] = String(message.attempt);
+      progress.dataset["source"] = message.source;
       const tries = message.attempt > 1 ? `, try ${String(message.attempt)}` : "";
-      status.textContent =
-        message.totalBytes === 0
-          ? `Checking the manifest${tries}`
-          : `Downloading ${message.file}: ${megabytes(message.doneBytes)} of ${megabytes(message.totalBytes)} MB${tries}`;
+      const amount = `${megabytes(message.doneBytes)} of ${megabytes(message.totalBytes)} MB`;
+      if (message.totalBytes === 0) status.textContent = `Checking the manifest${tries}`;
+      else if (message.source === "cache")
+        status.textContent = `Checked ${message.file} from the browser cache: ${amount}`;
+      else status.textContent = `Downloading ${message.file}: ${amount}${tries}`;
       return;
     }
     case "cancelled":
@@ -65,7 +73,10 @@ worker.onmessage = (event: MessageEvent<CheckMessage>) => {
       cancel.disabled = true;
       retry.disabled = true;
       result.textContent = JSON.stringify(message, null, 2);
-      setState(message.kind, message.kind === "done" ? "Compiler ready" : message.message);
+      setState(
+        message.kind,
+        message.kind === "done" ? readyText(message.sources) : message.message,
+      );
       worker.terminate();
       return;
   }

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { BundleStore } from "../src/cache.ts";
 import type { BundleManifest } from "../src/manifest.ts";
 import { writeTar } from "../src/tar.ts";
 import type { BundlePin, Fetch } from "../src/verify.ts";
@@ -94,4 +95,25 @@ export function fakeServer(
     return new Response(answer as BodyInit);
   };
   return { fetch: fetchFile, requested, urls };
+}
+
+/** A store in memory. Its entries, keyed "<bundle ID>/<file>", can be damaged by tests. */
+export function memoryStore(): BundleStore & { readonly entries: Map<string, Uint8Array> } {
+  const entries = new Map<string, Uint8Array>();
+  const key = (bundleId: string, file: string): string => `${bundleId}/${file}`;
+  return {
+    entries,
+    get: (bundleId, file) => {
+      const bytes = entries.get(key(bundleId, file));
+      return Promise.resolve(bytes === undefined ? null : new Response(bytes.slice() as BodyInit));
+    },
+    put: (bundleId, file, bytes) => {
+      entries.set(key(bundleId, file), bytes.slice());
+      return Promise.resolve();
+    },
+    delete: (bundleId, file) => {
+      entries.delete(key(bundleId, file));
+      return Promise.resolve();
+    },
+  };
 }

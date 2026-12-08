@@ -9,9 +9,11 @@ import {
   BundleDownload,
   BundleError,
   PINNED_C_BUNDLE,
+  cacheStorageStore,
   createToolchainFetch,
   overlayFiles,
   overlaysFor,
+  type BundleProgress,
   type VerifiedBundle,
 } from "../src/index.ts";
 import type { CheckMessage, CheckRequest, ProgramResult } from "./protocol.ts";
@@ -62,12 +64,17 @@ function toTree(files: ReadonlyMap<string, Uint8Array | string>): Tree {
 /** Kept across tries, so that "Try again" downloads only what is missing. */
 let download: BundleDownload | null = null;
 let controller: AbortController | null = null;
+/** Where each file came from, as its last progress report said. */
+const sources: Record<string, BundleProgress["source"]> = {};
 
 async function load(baseUrl: string): Promise<CheckMessage> {
   download ??= new BundleDownload(baseUrl, PINNED_C_BUNDLE, {
     onProgress: (progress) => {
+      sources[progress.file] = progress.source;
       scope.postMessage({ kind: "progress", ...progress });
     },
+    // Verified files stay in the browser's Cache Storage between visits.
+    store: cacheStorageStore(),
     // Short waits keep the browser test fast; the default is 1 s, then 2 s.
     retryDelayMs: 100,
   });
@@ -188,6 +195,7 @@ async function build(bundle: VerifiedBundle, baseUrl: string): Promise<CheckMess
     c23WithoutOverlay: await build("clang", "c23", ["main.c", STDBIT_C23], false),
     cxx: await build("clang++", "c++17", ["main.cpp", HELLO_CXX], false),
     otherFetch,
+    sources: { ...sources },
   };
 }
 
