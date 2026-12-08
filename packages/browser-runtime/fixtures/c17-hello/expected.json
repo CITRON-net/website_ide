@@ -1,0 +1,9 @@
+{
+  "standard": "c17",
+  "source": "main.c",
+  "diagnostics": "",
+  "outcome": "exited",
+  "exitCode": 0,
+  "stdout": "Hello, world!\n",
+  "stderr": ""
+}

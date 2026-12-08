@@ -3,10 +3,24 @@ import { describe, expect, it } from "vitest";
 import { App } from "./App";
 
 describe("App", () => {
-  it("names the workspace and states that running code is not available yet", () => {
-    const html = renderToStaticMarkup(<App />);
+  const html = renderToStaticMarkup(<App />);
 
+  it("names the workspace and says that nothing is saved yet", () => {
     expect(html).toContain("<h1>Klisson IDE</h1>");
-    expect(html).toContain("running C or C++ are not available yet");
+    expect(html).toContain("Nothing is saved yet");
+  });
+
+  it("opens with a hello-world main.c, a Run button and a ready status", () => {
+    expect(html).toContain('<label for="source">main.c</label>');
+    expect(html).toContain("printf(&quot;Hello, world!\\n&quot;);");
+    expect(html).toMatch(/<button type="button" aria-disabled="false">Run<\/button>/);
+    expect(html).toContain(
+      '<p class="status" role="status">Ready. The first run downloads the C compiler.</p>',
+    );
+  });
+
+  it("keeps compiler messages apart from the program's output", () => {
+    expect(html).toContain('<h2 id="diagnostics-title">Compiler messages</h2>');
+    expect(html).toContain('<h2 id="output-title">Program output</h2>');
   });
 });

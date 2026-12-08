@@ -2,7 +2,7 @@
 
 Klisson (pronounced /kli.sɔ̃/, "K-Li-SSON") is a planned, free C and C++ workspace that runs on your own computer. This repository holds the browser IDE and the portable TypeScript packages it shares with the desktop app and the Academy.
 
-**Current stage: workspace scaffold.** The app builds and opens a placeholder page. Editing, saving and running C or C++ are not available yet. The [project handbook](https://github.com/Klisson-net/project-info) records the product decisions, and its [implementation checklist](https://github.com/Klisson-net/project-info/blob/main/TODO.md) defines the tasks.
+**Current stage: first runnable preview.** The IDE page compiles one C17 file with Clang and runs it, both inside the browser, with a [verified compiler download](packages/toolchain/README.md) (WEB-05). A real editor, saving, input, Stop and C++ are not available yet. The [project handbook](https://github.com/Klisson-net/project-info) records the product decisions, and its [implementation checklist](https://github.com/Klisson-net/project-info/blob/main/TODO.md) defines the tasks.
 
 ## Requirements
 
@@ -17,9 +17,11 @@ Node 26 no longer ships Corepack. Install pnpm with its [installation guide](htt
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm build   # production build in apps/ide/dist, C toolchain bundle included
 pnpm dev     # start the IDE at http://localhost:5173
-pnpm build   # production build in apps/ide/dist
 ```
+
+Run in the IDE needs the C toolchain bundle, which `pnpm build` makes. To build only the bundle, run `pnpm --filter @klisson/c23-compat build` and then `pnpm --filter @klisson/toolchain bundle`.
 
 ## Checks
 
@@ -34,18 +36,19 @@ pnpm build   # production build in apps/ide/dist
 
 GitHub Actions runs all of them on every pull request and on pushes to `main`. A failure in any of them fails the check.
 
-The first `pnpm test:e2e` on a machine needs a browser: run `pnpm --filter @klisson/ide exec playwright install chromium`. The browser tests (the IDE smoke test and the [toolchain bundle check](packages/toolchain/README.md#browser-check)) cover Chromium only until the browser target matrix is agreed (F-03).
+The first `pnpm test:e2e` on a machine needs a browser: run `pnpm --filter @klisson/ide exec playwright install chromium`. The browser tests (the IDE's [run tests](apps/ide/e2e/run.e2e.ts) and the [toolchain bundle check](packages/toolchain/README.md#browser-check)) cover Chromium only until the browser target matrix is agreed (F-03).
 
 ## Workspace layout
 
-| Path                  | Contents                                                                     |
-| --------------------- | ---------------------------------------------------------------------------- |
-| `apps/ide`            | Browser IDE application (React, Vite, TypeScript)                            |
-| `packages/core`       | Portable project model: stable project and file IDs, manifest format         |
-| `packages/c23-compat` | C23 library functions that wasi-libc lacks, removable one by one             |
-| `packages/toolchain`  | Pinned, digest-checked C toolchain bundle and its loader (WEB-02)            |
-| `packages/*`          | Portable shared packages, added as tasks need them                           |
-| `experiments/*`       | Frozen evaluation records (WEB-01), each with its own toolchain and lockfile |
+| Path                       | Contents                                                                     |
+| -------------------------- | ---------------------------------------------------------------------------- |
+| `apps/ide`                 | Browser IDE application (React, Vite, TypeScript)                            |
+| `packages/core`            | Portable project model: stable project and file IDs, manifest format         |
+| `packages/c23-compat`      | C23 library functions that wasi-libc lacks, removable one by one             |
+| `packages/toolchain`       | Pinned, digest-checked C toolchain bundle and its loader (WEB-02)            |
+| `packages/browser-runtime` | Builds and runs one C17 file in browser workers with that bundle (WEB-05)    |
+| `packages/*`               | Portable shared packages, added as tasks need them                           |
+| `experiments/*`            | Frozen evaluation records (WEB-01), each with its own toolchain and lockfile |
 
 Shared tool versions live in the `catalog` section of `pnpm-workspace.yaml`. The [repository and package map](https://github.com/Klisson-net/desktop-ide/blob/main/docs/repositories-and-packages.md) lists the proposed packages and the dependencies each may have.
 

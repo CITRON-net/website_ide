@@ -1,0 +1,24 @@
+{
+  "name": "@klisson/browser-runtime",
+  "private": true,
+  "description": "Browser execution target: builds C with the verified toolchain in a compiler worker and runs the program in a separate WASI worker",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./fixtures": "./fixtures/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@bjorn3/browser_wasi_shim": "catalog:",
+    "@klisson/toolchain": "workspace:*",
+    "@yowasp/clang": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,0 +1,58 @@
+/**
+ * Messages between the page and the two workers. Every message carries the
+ * run's ID, so a message that arrives late from an earlier run is ignored.
+ */
+import type { BundleErrorCode, BundleProgress } from "@klisson/toolchain";
+import type { RunResult } from "./run.ts";
+
+/** Page to compiler worker: build one C file. */
+export interface BuildRequest {
+  readonly kind: "build";
+  readonly runId: number;
+  /** Where the bundle folders are served, e.g. "https://example.org/toolchain/". */
+  readonly bundleBaseUrl: string;
+  /** The bytes of main.c, captured when Run was pressed. */
+  readonly source: Uint8Array;
+}
+
+/** Compiler worker to page. */
+export type CompilerMessage =
+  /** The toolchain is downloading, or being checked from the browser cache. */
+  | { readonly kind: "progress"; readonly runId: number; readonly progress: BundleProgress }
+  /**
+   * "starting": the verified toolchain is being activated and its WebAssembly
+   * compiled, once per worker. "compiling": clang is building main.c.
+   */
+  | { readonly kind: "stage"; readonly runId: number; readonly stage: "starting" | "compiling" }
+  | {
+      readonly kind: "built";
+      readonly runId: number;
+      readonly diagnostics: string;
+      readonly wasm: Uint8Array;
+    }
+  | { readonly kind: "build-failed"; readonly runId: number; readonly diagnostics: string }
+  /** The toolchain could not be downloaded or verified (WEB-02, WEB-03). */
+  | {
+      readonly kind: "toolchain-failed";
+      readonly runId: number;
+      readonly code: BundleErrorCode;
+      readonly file: string;
+      readonly message: string;
+      readonly retryable: boolean;
+    }
+  /** Anything else that went wrong in the worker. */
+  | { readonly kind: "failed"; readonly runId: number; readonly message: string };
+
+/** Page to runner worker: run a linked program. */
+export interface RunRequest {
+  readonly kind: "run";
+  readonly runId: number;
+  readonly wasm: Uint8Array;
+}
+
+/** Runner worker to page. */
+export interface RunnerMessage {
+  readonly kind: "ran";
+  readonly runId: number;
+  readonly result: RunResult;
+}

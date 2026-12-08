@@ -242,6 +242,9 @@ importers:
 
   apps/ide:
     dependencies:
+      '@klisson/browser-runtime':
+        specifier: workspace:*
+        version: link:../../packages/browser-runtime
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -249,6 +252,9 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@klisson/toolchain':
+        specifier: workspace:*
+        version: link:../../packages/toolchain
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.65.2
@@ -270,6 +276,28 @@ importers:
       vite:
         specifier: 'catalog:'
         version: 8.4.1(@types/node@26.6.11)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11))
+
+  packages/browser-runtime:
+    dependencies:
+      '@bjorn3/browser_wasi_shim':
+        specifier: 'catalog:'
+        version: 0.4.2
+      '@klisson/toolchain':
+        specifier: workspace:*
+        version: link:../toolchain
+      '@yowasp/clang':
+        specifier: 'catalog:'
+        version: 21.1.4-3
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11))
