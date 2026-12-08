@@ -14,7 +14,13 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${String(port)}`,
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // The engines of the target browsers (handbook, "First targets"): Chromium for
+  // Chrome and Edge, Firefox, and WebKit for Safari. CI also runs WebKit on macOS.
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+  ],
   webServer: {
     command: `pnpm exec vite preview --port ${String(port)} --strictPort`,
     url: `http://localhost:${String(port)}`,
