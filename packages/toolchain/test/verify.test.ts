@@ -167,12 +167,19 @@ describe("BundleDownload", () => {
     });
     await download.load();
     const total = [...bundle.files.values()].reduce((sum, bytes) => sum + bytes.length, 0);
-    expect(events[0]).toEqual({ file: "manifest.json", attempt: 1, doneBytes: 0, totalBytes: 0 });
+    expect(events[0]).toEqual({
+      file: "manifest.json",
+      attempt: 1,
+      doneBytes: 0,
+      totalBytes: 0,
+      source: "network",
+    });
     expect(events.at(-1)).toEqual({
       file: "NOTICES.txt",
       attempt: 1,
       doneBytes: total,
       totalBytes: total,
+      source: "network",
     });
     const files = events.slice(1);
     expect(files.every((event) => event.totalBytes === total)).toBe(true);

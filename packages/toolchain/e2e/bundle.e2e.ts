@@ -7,8 +7,13 @@
  * by itself after a network failure and on request after a failure, and an
  * interrupted download never changes the page's draft or activates an
  * incomplete bundle.
+ *
+ * WEB-04 acceptance: verified files are kept in a browser cache of their own,
+ * so a warm load downloads nothing; a damaged cached file is rejected and
+ * downloaded again.
  */
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { storeKey, TOOLCHAIN_CACHE } from "../src/cache.ts";
 import { PINNED_C_BUNDLE } from "../src/pinned.ts";
 
 const folder = `/${PINNED_C_BUNDLE.id}/`;
@@ -71,6 +76,21 @@ const once = (overrides: Record<string, number> = {}): Record<string, number> =>
   ...overrides,
 });
 
+/** The same source ("network" or "cache") for every bundle file. */
+const allFrom = (source: string): Record<string, string> =>
+  Object.fromEntries(BUNDLE_FILES.map((name) => [name, source]));
+
+/** The URLs of everything in the toolchain cache, sorted. */
+const cachedKeys = (page: Page): Promise<string[]> =>
+  page.evaluate(async (name) => {
+    const cache = await caches.open(name);
+    return (await cache.keys()).map((request) => request.url).sort();
+  }, TOOLCHAIN_CACHE);
+
+/** Bundle files requested since `from`, the length of `requests` at that time. */
+const bundleRequestsSince = (requests: string[], from: number): string[] =>
+  requests.slice(from).filter((path) => path.startsWith(folder));
+
 /** Types a draft and marks the page, to prove later that neither was lost. */
 async function writeDraft(page: Page): Promise<void> {
   await page.locator("#draft").fill(DRAFT);
@@ -127,6 +147,8 @@ test("a clean browser downloads and verifies the pinned C bundle, then builds C 
   expect(JSON.stringify(outcome["cxx"])).toContain("'iostream' file not found");
   // After activation, the compiler worker has no network access.
   expect(outcome["otherFetch"]).toMatch(/^refused: TypeError: The compiler worker may not fetch/);
+  // A clean browser has nothing cached: every file came from the network.
+  expect(outcome["sources"]).toEqual(allFrom("network"));
 
   // Exactly the manifest and the files it lists were downloaded, once each,
   // and nothing else: no unverified copy of the toolchain, no console errors.
@@ -263,4 +285,93 @@ test("after repeated failures, Try again downloads only the missing file", async
   expect(await finalState(page)).toBe("done");
   expect(requestCounts(requests)).toEqual(once({ "NOTICES.txt": 4 }));
   await expectDraftKept(page);
+});
+
+test("a second visit takes the verified bundle from the browser cache and downloads nothing", async ({
+  page,
+}) => {
+  const { requests, errors } = await openCheck(page);
+  expect(await finalState(page)).toBe("done");
+  // The verified files are in a cache of their own, under this bundle's ID.
+  expect(await page.evaluate(() => caches.keys())).toEqual([TOOLCHAIN_CACHE]);
+  expect(await cachedKeys(page)).toEqual(
+    BUNDLE_FILES.map((name) => storeKey(PINNED_C_BUNDLE.id, name)).sort(),
+  );
+
+  const firstVisit = requests.length;
+  await page.reload();
+  expect(await finalState(page)).toBe("done");
+  expect(bundleRequestsSince(requests, firstVisit)).toEqual([]);
+  const outcome = await result(page);
+  expect(outcome["sources"]).toEqual(allFrom("cache"));
+  expect(outcome["c17"]).toMatchObject({ compiled: true, exitCode: 0 });
+  expect(outcome["c23"]).toMatchObject({ compiled: true, exitCode: 0 });
+  await expect(page.locator("#status")).toHaveText("Compiler ready, from the browser cache");
+  expect(errors).toEqual([]);
+});
+
+test("damaged files in the browser cache are rejected and downloaded again", async ({ page }) => {
+  const { requests, errors } = await openCheck(page);
+  expect(await finalState(page)).toBe("done");
+
+  // Damage three cached copies: one bit changed, one byte cut off, a space
+  // added to the manifest (still valid JSON, but not the pinned bytes).
+  const key = (name: string): string => storeKey(PINNED_C_BUNDLE.id, name);
+  await page.evaluate(
+    async ({ name, keys }) => {
+      const cache = await caches.open(name);
+      const alter = async (url: string, change: (bytes: Uint8Array) => Uint8Array) => {
+        const response = await cache.match(url);
+        if (response === undefined) throw new Error(`${url} is not cached`);
+        const bytes = change(new Uint8Array(await response.arrayBuffer()));
+        await cache.put(url, new Response(bytes as BodyInit));
+      };
+      await alter(keys.sysroot, (bytes) => {
+        const copy = bytes.slice();
+        const middle = copy.length >> 1;
+        copy[middle] = (copy[middle] ?? 0) ^ 0x01;
+        return copy;
+      });
+      await alter(keys.compiler, (bytes) => bytes.slice(0, bytes.length - 1));
+      await alter(keys.manifest, (bytes) => {
+        const copy = new Uint8Array(bytes.length + 1);
+        copy.set(bytes);
+        copy[bytes.length] = 0x20;
+        return copy;
+      });
+    },
+    {
+      name: TOOLCHAIN_CACHE,
+      keys: {
+        sysroot: key("sysroot-c.tar"),
+        compiler: key("llvm.core2.wasm"),
+        manifest: key("manifest.json"),
+      },
+    },
+  );
+
+  const firstVisit = requests.length;
+  await page.reload();
+  expect(await finalState(page)).toBe("done");
+  // Only the damaged files were downloaded again; the others came from the cache.
+  const damaged = { "manifest.json": 1, "sysroot-c.tar": 1, "llvm.core2.wasm": 1 };
+  expect(requestCounts(requests.slice(firstVisit))).toEqual({
+    ...Object.fromEntries(BUNDLE_FILES.map((name) => [name, 0])),
+    ...damaged,
+  });
+  const outcome = await result(page);
+  expect(outcome["sources"]).toEqual({
+    ...allFrom("cache"),
+    "manifest.json": "network",
+    "sysroot-c.tar": "network",
+    "llvm.core2.wasm": "network",
+  });
+  expect(outcome["c17"]).toMatchObject({ compiled: true, exitCode: 0 });
+
+  // The good copies replaced the damaged ones: the next visit downloads nothing.
+  const secondVisit = requests.length;
+  await page.reload();
+  expect(await finalState(page)).toBe("done");
+  expect(bundleRequestsSince(requests, secondVisit)).toEqual([]);
+  expect(errors).toEqual([]);
 });

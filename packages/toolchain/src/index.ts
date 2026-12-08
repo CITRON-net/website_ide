@@ -6,6 +6,7 @@ export {
   TOOLCHAIN_SCHEME,
   YOWASP_SYSROOT_NAME,
 } from "./activate.ts";
+export { cacheStorageStore, TOOLCHAIN_CACHE, type BundleStore } from "./cache.ts";
 export {
   BUNDLE_FORMAT,
   BUNDLE_FORMAT_VERSION,
