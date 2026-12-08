@@ -1,11 +1,17 @@
+import "./app.css";
+import { Workspace } from "./Workspace";
+
 export function App() {
   return (
     <main>
-      <h1>Klisson IDE</h1>
-      <p>
-        This is the browser workspace scaffold. Editing, saving and running C or C++ are not
-        available yet.
-      </p>
+      <header>
+        <h1>Klisson IDE</h1>
+        <p>
+          Early preview: write one C17 file and run it in this browser. Nothing is saved yet, so
+          copy your code before you close the page.
+        </p>
+      </header>
+      <Workspace />
     </main>
   );
 }

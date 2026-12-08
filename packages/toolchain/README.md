@@ -2,7 +2,7 @@
 
 The C toolchain bundle for the browser IDE: one versioned folder with the compiler, the C sysroot, the C23 compatibility overlay and their licences, described by a manifest that pins the size and SHA-256 of every file. The package also holds the loader that downloads a bundle, verifies it before anything uses it, and keeps the verified files in the browser for the next visit.
 
-**Tasks:** WEB-02 — Package pinned compiler, linker and sysroot, WEB-03 — Add download progress, cancellation and retry, and WEB-04 — Cache compiler assets separately from source, in the [implementation checklist](https://github.com/Klisson-net/project-info/blob/main/TODO.md). **Status:** the IDE does not load the bundle yet. Compiling from the IDE is WEB-05; hosting and updates are WEB-15.
+**Tasks:** WEB-02 — Package pinned compiler, linker and sysroot, WEB-03 — Add download progress, cancellation and retry, and WEB-04 — Cache compiler assets separately from source, in the [implementation checklist](https://github.com/Klisson-net/project-info/blob/main/TODO.md). **Status:** the browser IDE loads the bundle through the [browser runtime](../browser-runtime/README.md) (WEB-05). Hosting and updates are WEB-15.
 
 ## What a bundle contains
 
@@ -62,7 +62,9 @@ With `store: cacheStorageStore()`, a `BundleDownload` keeps the verified bundle 
 
 For a project whose standard is in an overlay's `standards`, the runtime adds the overlay's files to the compiler's working directory (`overlayFiles` checks each against the manifest), its `compileFlags` to every compile step and its `linkInputs` after the program's objects on the link step ([C23 module contract](../c23-compat/README.md#using-it-from-the-runtime)).
 
-[check/worker.ts](check/worker.ts) shows the whole sequence.
+**Serving the bundle.** `toolchainBundle()`, also in [vite-plugin.ts](vite-plugin.ts), serves the pinned bundle to an app at `<base>toolchain/<bundle ID>/`: from `dist/bundle/` while `vite` runs, and copied into the build output so that `vite preview` or a static host serves it too. It serves and copies only `manifest.json` and the files it lists, and fails unless that manifest has the pinned SHA-256, so an app cannot ship a bundle its own loader would refuse. Build the bundle first. Hosting it elsewhere, with the right headers, is WEB-15.
+
+[check/worker.ts](check/worker.ts) shows the whole sequence, and the browser runtime's compiler worker does the same for the IDE.
 
 ## Commands
 
@@ -71,7 +73,7 @@ For a project whose standard is in an overlay's `standards`, the runtime adds th
 | `pnpm --filter @klisson/toolchain bundle`              | Builds `dist/bundle/<id>/`, prints sizes, and fails if it is over budget or differs from `src/pinned.ts`. |
 | `pnpm --filter @klisson/toolchain bundle --update-pin` | The same, but rewrites `src/pinned.ts`. Commit it with the change that caused it.                         |
 | `pnpm --filter @klisson/toolchain build`               | `bundle`, then builds the check page in `dist/check/` with the bundle beside it.                          |
-| `pnpm --filter @klisson/toolchain test`                | Unit tests: manifest parser, loader, cache, archive format, C sysroot split, Vite plugin, pin.            |
+| `pnpm --filter @klisson/toolchain test`                | Unit tests: manifest parser, loader, cache, archive format, C sysroot split, Vite plugins, pin.           |
 | `pnpm --filter @klisson/toolchain test:e2e`            | The browser check below. Run `build` first.                                                               |
 
 `bundle` needs the C23 module built first (`pnpm --filter @klisson/c23-compat build`); `pnpm build` at the root does both in order.

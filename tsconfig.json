@@ -3,6 +3,7 @@
   "references": [
     { "path": "./tsconfig.node.json" },
     { "path": "./apps/ide" },
+    { "path": "./packages/browser-runtime" },
     { "path": "./packages/core" },
     { "path": "./packages/c23-compat" },
     { "path": "./packages/toolchain" }
