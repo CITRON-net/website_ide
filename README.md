@@ -36,7 +36,7 @@ Run in the IDE needs the C toolchain bundle, which `pnpm build` makes. To build 
 
 GitHub Actions runs all of them on every pull request and on pushes to `main`. A failure in any of them fails the check.
 
-The first `pnpm test:e2e` on a machine needs a browser: run `pnpm --filter @klisson/ide exec playwright install chromium`. The browser tests (the IDE's [run tests](apps/ide/e2e/run.e2e.ts) and the [toolchain bundle check](packages/toolchain/README.md#browser-check)) cover Chromium only until the browser target matrix is agreed (F-03).
+The first `pnpm test:e2e` on a machine needs the browsers: run `pnpm --filter @klisson/ide exec playwright install chromium firefox webkit` (on Linux, `--with-deps` also installs the system libraries they need). The browser tests (the IDE's [run tests](apps/ide/e2e/run.e2e.ts) and the [toolchain bundle check](packages/toolchain/README.md#browser-check)) run in Chromium, Firefox and WebKit, the engines of the [target browsers](https://github.com/Klisson-net/project-info/blob/main/docs/architecture.md#first-targets); `pnpm test:e2e --project=chromium` runs one of them. CI runs all three on Linux, and WebKit again on macOS. Branded Chrome and Edge, Safari itself and Firefox ESR are not part of these tests.
 
 ## Workspace layout
 

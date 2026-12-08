@@ -82,7 +82,7 @@ For a project whose standard is in an overlay's `standards`, the runtime adds th
 
 ## Browser check
 
-`pnpm test:e2e` serves `dist/check/` with `vite preview` and runs [e2e/bundle.e2e.ts](e2e/bundle.e2e.ts) in a fresh Chromium profile for each case, under the same Content Security Policy the IDE will use:
+`pnpm test:e2e` serves `dist/check/` with `vite preview` and runs [e2e/bundle.e2e.ts](e2e/bundle.e2e.ts) in a fresh profile of Chromium, Firefox and WebKit for each case, under the same Content Security Policy the IDE uses:
 
 | Case                   | Expected                                                                                                                                                                                                                                      |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -101,7 +101,8 @@ For a project whose standard is in an overlay's `standards`, the runtime adds th
 
 ## Known limits
 
-- **Chromium only**, like WEB-01. Firefox and Safari follow with the browser matrix (F-03, WEB-05).
+- **Browser engines, not branded browsers.** The browser check runs in Playwright's Chromium, Firefox and WebKit, on Linux in CI and in WebKit on macOS too. Branded Chrome and Edge, Safari itself and Firefox ESR are not covered.
+- **Private browsing.** In WebKit's ephemeral test contexts, which behave like private browsing, the cache the worker filled was empty again after a reload, so every visit downloads the bundle; the two cache cases therefore use a persistent profile, like an ordinary browser window. Safari's own private windows are not tested.
 - **Older bundles stay cached.** A new bundle ID does not remove the previous bundle's files. Removing them, while keeping the last usable bundle during an update, is WEB-15.
 - **The page itself is not cached.** A warm load still needs the server for the app's HTML and JavaScript. Working offline is WEB-13 and WEB-15.
 - **Secure contexts only.** Cache Storage needs HTTPS or `localhost`; elsewhere every visit downloads the bundle.

@@ -107,6 +107,26 @@ async function expectDraftKept(page: Page): Promise<void> {
   expect(marker).toBe("same page");
 }
 
+/**
+ * A page in a persistent profile, as in an ordinary browser window, for the
+ * cases that reload the page and expect the cache to survive. WebKit's default
+ * test contexts are ephemeral, like private browsing, and there the cache the
+ * worker filled is empty again after a reload.
+ */
+const persistentTest = test.extend<{ persistentPage: Page }>({
+  persistentPage: async ({ playwright, browserName, baseURL }, use, testInfo) => {
+    const context = await playwright[browserName].launchPersistentContext(
+      testInfo.outputPath("profile"),
+      baseURL === undefined ? {} : { baseURL },
+    );
+    try {
+      await use(context.pages()[0] ?? (await context.newPage()));
+    } finally {
+      await context.close();
+    }
+  },
+});
+
 /** Serves one bundle file with its bytes changed by `alter`. */
 const alterFile =
   (alter: (bytes: Buffer) => Buffer) =>
@@ -287,91 +307,95 @@ test("after repeated failures, Try again downloads only the missing file", async
   await expectDraftKept(page);
 });
 
-test("a second visit takes the verified bundle from the browser cache and downloads nothing", async ({
-  page,
-}) => {
-  const { requests, errors } = await openCheck(page);
-  expect(await finalState(page)).toBe("done");
-  // The verified files are in a cache of their own, under this bundle's ID.
-  expect(await page.evaluate(() => caches.keys())).toEqual([TOOLCHAIN_CACHE]);
-  expect(await cachedKeys(page)).toEqual(
-    BUNDLE_FILES.map((name) => storeKey(PINNED_C_BUNDLE.id, name)).sort(),
-  );
+persistentTest(
+  "a second visit takes the verified bundle from the browser cache and downloads nothing",
+  async ({ persistentPage: page }) => {
+    const { requests, errors } = await openCheck(page);
+    expect(await finalState(page)).toBe("done");
+    // The verified files are in a cache of their own, under this bundle's ID.
+    expect(await page.evaluate(() => caches.keys())).toEqual([TOOLCHAIN_CACHE]);
+    expect(await cachedKeys(page)).toEqual(
+      BUNDLE_FILES.map((name) => storeKey(PINNED_C_BUNDLE.id, name)).sort(),
+    );
 
-  const firstVisit = requests.length;
-  await page.reload();
-  expect(await finalState(page)).toBe("done");
-  expect(bundleRequestsSince(requests, firstVisit)).toEqual([]);
-  const outcome = await result(page);
-  expect(outcome["sources"]).toEqual(allFrom("cache"));
-  expect(outcome["c17"]).toMatchObject({ compiled: true, exitCode: 0 });
-  expect(outcome["c23"]).toMatchObject({ compiled: true, exitCode: 0 });
-  await expect(page.locator("#status")).toHaveText("Compiler ready, from the browser cache");
-  expect(errors).toEqual([]);
-});
+    const firstVisit = requests.length;
+    await page.reload();
+    expect(await finalState(page)).toBe("done");
+    expect(bundleRequestsSince(requests, firstVisit)).toEqual([]);
+    const outcome = await result(page);
+    expect(outcome["sources"]).toEqual(allFrom("cache"));
+    expect(outcome["c17"]).toMatchObject({ compiled: true, exitCode: 0 });
+    expect(outcome["c23"]).toMatchObject({ compiled: true, exitCode: 0 });
+    await expect(page.locator("#status")).toHaveText("Compiler ready, from the browser cache");
+    expect(errors).toEqual([]);
+  },
+);
 
-test("damaged files in the browser cache are rejected and downloaded again", async ({ page }) => {
-  const { requests, errors } = await openCheck(page);
-  expect(await finalState(page)).toBe("done");
+persistentTest(
+  "damaged files in the browser cache are rejected and downloaded again",
+  async ({ persistentPage: page }) => {
+    const { requests, errors } = await openCheck(page);
+    expect(await finalState(page)).toBe("done");
 
-  // Damage three cached copies: one bit changed, one byte cut off, a space
-  // added to the manifest (still valid JSON, but not the pinned bytes).
-  const key = (name: string): string => storeKey(PINNED_C_BUNDLE.id, name);
-  await page.evaluate(
-    async ({ name, keys }) => {
-      const cache = await caches.open(name);
-      const alter = async (url: string, change: (bytes: Uint8Array) => Uint8Array) => {
-        const response = await cache.match(url);
-        if (response === undefined) throw new Error(`${url} is not cached`);
-        const bytes = change(new Uint8Array(await response.arrayBuffer()));
-        await cache.put(url, new Response(bytes as BodyInit));
-      };
-      await alter(keys.sysroot, (bytes) => {
-        const copy = bytes.slice();
-        const middle = copy.length >> 1;
-        copy[middle] = (copy[middle] ?? 0) ^ 0x01;
-        return copy;
-      });
-      await alter(keys.compiler, (bytes) => bytes.slice(0, bytes.length - 1));
-      await alter(keys.manifest, (bytes) => {
-        const copy = new Uint8Array(bytes.length + 1);
-        copy.set(bytes);
-        copy[bytes.length] = 0x20;
-        return copy;
-      });
-    },
-    {
-      name: TOOLCHAIN_CACHE,
-      keys: {
-        sysroot: key("sysroot-c.tar"),
-        compiler: key("llvm.core2.wasm"),
-        manifest: key("manifest.json"),
+    // Damage three cached copies: one bit changed, one byte cut off, a space
+    // added to the manifest (still valid JSON, but not the pinned bytes).
+    const key = (name: string): string => storeKey(PINNED_C_BUNDLE.id, name);
+    await page.evaluate(
+      async ({ name, keys }) => {
+        const cache = await caches.open(name);
+        const alter = async (url: string, change: (bytes: Uint8Array) => Uint8Array) => {
+          const response = await cache.match(url);
+          if (response === undefined) throw new Error(`${url} is not cached`);
+          const bytes = change(new Uint8Array(await response.arrayBuffer()));
+          await cache.put(url, new Response(bytes as BodyInit));
+        };
+        await alter(keys.sysroot, (bytes) => {
+          const copy = bytes.slice();
+          const middle = copy.length >> 1;
+          copy[middle] = (copy[middle] ?? 0) ^ 0x01;
+          return copy;
+        });
+        await alter(keys.compiler, (bytes) => bytes.slice(0, bytes.length - 1));
+        await alter(keys.manifest, (bytes) => {
+          const copy = new Uint8Array(bytes.length + 1);
+          copy.set(bytes);
+          copy[bytes.length] = 0x20;
+          return copy;
+        });
       },
-    },
-  );
+      {
+        name: TOOLCHAIN_CACHE,
+        keys: {
+          sysroot: key("sysroot-c.tar"),
+          compiler: key("llvm.core2.wasm"),
+          manifest: key("manifest.json"),
+        },
+      },
+    );
 
-  const firstVisit = requests.length;
-  await page.reload();
-  expect(await finalState(page)).toBe("done");
-  // Only the damaged files were downloaded again; the others came from the cache.
-  const damaged = { "manifest.json": 1, "sysroot-c.tar": 1, "llvm.core2.wasm": 1 };
-  expect(requestCounts(requests.slice(firstVisit))).toEqual({
-    ...Object.fromEntries(BUNDLE_FILES.map((name) => [name, 0])),
-    ...damaged,
-  });
-  const outcome = await result(page);
-  expect(outcome["sources"]).toEqual({
-    ...allFrom("cache"),
-    "manifest.json": "network",
-    "sysroot-c.tar": "network",
-    "llvm.core2.wasm": "network",
-  });
-  expect(outcome["c17"]).toMatchObject({ compiled: true, exitCode: 0 });
+    const firstVisit = requests.length;
+    await page.reload();
+    expect(await finalState(page)).toBe("done");
+    // Only the damaged files were downloaded again; the others came from the cache.
+    const damaged = { "manifest.json": 1, "sysroot-c.tar": 1, "llvm.core2.wasm": 1 };
+    expect(requestCounts(requests.slice(firstVisit))).toEqual({
+      ...Object.fromEntries(BUNDLE_FILES.map((name) => [name, 0])),
+      ...damaged,
+    });
+    const outcome = await result(page);
+    expect(outcome["sources"]).toEqual({
+      ...allFrom("cache"),
+      "manifest.json": "network",
+      "sysroot-c.tar": "network",
+      "llvm.core2.wasm": "network",
+    });
+    expect(outcome["c17"]).toMatchObject({ compiled: true, exitCode: 0 });
 
-  // The good copies replaced the damaged ones: the next visit downloads nothing.
-  const secondVisit = requests.length;
-  await page.reload();
-  expect(await finalState(page)).toBe("done");
-  expect(bundleRequestsSince(requests, secondVisit)).toEqual([]);
-  expect(errors).toEqual([]);
-});
+    // The good copies replaced the damaged ones: the next visit downloads nothing.
+    const secondVisit = requests.length;
+    await page.reload();
+    expect(await finalState(page)).toBe("done");
+    expect(bundleRequestsSince(requests, secondVisit)).toEqual([]);
+    expect(errors).toEqual([]);
+  },
+);

@@ -40,12 +40,12 @@ CI (`.github/workflows/ci.yml`) runs all of these on every pull request. Run the
 | `pnpm test`                                    | Vitest unit tests across the workspace                                              |
 | `pnpm typecheck`                               | Strict TypeScript across every project (`tsc --build`)                              |
 | `pnpm build`                                   | Production build                                                                    |
-| `pnpm test:e2e`                                | Playwright browser tests in Chromium; run `pnpm build` first                        |
+| `pnpm test:e2e`                                | Playwright browser tests in Chromium, Firefox and WebKit; run `pnpm build` first    |
 | `pnpm --filter @klisson/c23-compat check`      | C23 compatibility module against the pinned Clang and C library                     |
 | `pnpm --filter @klisson/c23-compat crosscheck` | C23 compatibility units compared with the native C library (needs a native `clang`) |
 | `pnpm --filter @klisson/toolchain bundle`      | C toolchain bundle: reproducible, within budget and equal to `src/pinned.ts`        |
 
-The first `pnpm test:e2e` on a machine needs `pnpm --filter @klisson/ide exec playwright install chromium`.
+The first `pnpm test:e2e` on a machine needs `pnpm --filter @klisson/ide exec playwright install chromium firefox webkit` (on Linux, add `--with-deps` for the system libraries). `pnpm test:e2e --project=chromium` runs one engine.
 
 ## Repository rules
 
