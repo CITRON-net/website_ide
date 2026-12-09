@@ -23,6 +23,15 @@ export interface UnitMetadata {
    * stdc_bit_floor_uc. `pnpm check` verifies that the headers add exactly these.
    */
   readonly identifiers: readonly string[];
+  /**
+   * C library functions whose C23 behaviour the unit supplies, such as printf
+   * for "%b". Its headers redeclare each one with the assembler name
+   * `__klisson_c23_<name>`, for C23 and later only, and its sources define
+   * that symbol; the C library's own function stays untouched for older
+   * standards and for the C library's internal calls. A unit that only
+   * replaces functions may list no `identifiers`.
+   */
+  readonly replaces: readonly string[];
   /** Extra link arguments for this unit's own test, if any. */
   readonly testLinkFlags?: readonly string[];
   /**
@@ -41,12 +50,20 @@ export interface Unit extends UnitMetadata {
   readonly extends: ReadonlyMap<string, string>;
   /** C sources compiled into the archive, from `src/`: file name to text. */
   readonly sources: ReadonlyMap<string, string>;
+  /** Private headers in `src/` that only the unit's own sources include. */
+  readonly privateHeaders: ReadonlyMap<string, string>;
   /** `test.c` and its expected standard output. */
   readonly test: { readonly source: string; readonly expected: string };
   /** `fail-*.c` programs that must not compile, with the diagnostic they must show. */
   readonly failTests: ReadonlyMap<string, { readonly source: string; readonly expect: string }>;
   /** `asm-*.c` programs whose -O2 assembly must match a regular expression. */
   readonly asmTests: ReadonlyMap<string, { readonly source: string; readonly expect: RegExp }>;
+  /**
+   * `same-*.c` programs that must print the same output in C23 with and without
+   * the overlay: they show that a unit that replaces functions keeps the C
+   * library's behaviour for everything C23 did not change.
+   */
+  readonly sameTests: ReadonlyMap<string, string>;
   /**
    * `crosscheck.c`: a program that must print the same output with this unit
    * (WebAssembly) and with a native C library that has the same functions.
@@ -85,8 +102,20 @@ function parseMetadata(id: string, text: string): UnitMetadata {
   if (!strings(value.provides) || value.provides.length === 0) {
     throw new Error(`units/${id}/unit.json: "provides" must list at least one inventory item`);
   }
-  if (!strings(value.identifiers) || value.identifiers.length === 0) {
-    throw new Error(`units/${id}/unit.json: "identifiers" must list the names the unit adds`);
+  if (value.replaces !== undefined && !strings(value.replaces)) {
+    throw new Error(`units/${id}/unit.json: "replaces" must be a list of function names`);
+  }
+  const replaces = value.replaces ?? [];
+  if (!strings(value.identifiers) || (value.identifiers.length === 0 && replaces.length === 0)) {
+    throw new Error(
+      `units/${id}/unit.json: "identifiers" must list the names the unit adds (it may be empty only when "replaces" is not)`,
+    );
+  }
+  const badReplaced = replaces.filter((name) => !/^[a-z][a-z0-9_]*$/.test(name));
+  if (badReplaced.length > 0)
+    throw new Error(`units/${id}/unit.json: not function names: ${badReplaced.join(", ")}`);
+  if (new Set(replaces).size !== replaces.length) {
+    throw new Error(`units/${id}/unit.json: "replaces" lists a function twice`);
   }
   const identifiers = value.identifiers.flatMap(expandBraces);
   const bad = identifiers.filter((name) => !IDENTIFIER.test(name));
@@ -105,6 +134,7 @@ function parseMetadata(id: string, text: string): UnitMetadata {
     "reference",
     "provides",
     "identifiers",
+    "replaces",
     "testLinkFlags",
     "crossCheckSkipped",
   ]);
@@ -116,6 +146,7 @@ function parseMetadata(id: string, text: string): UnitMetadata {
     reference: value.reference,
     provides: value.provides,
     identifiers,
+    replaces,
     ...(value.testLinkFlags === undefined ? {} : { testLinkFlags: value.testLinkFlags }),
     ...(value.crossCheckSkipped === undefined
       ? {}
@@ -135,13 +166,15 @@ export function loadUnits(dir: string = UNITS_DIR): Unit[] {
     const metadata = parseMetadata(id, readFileSync(join(unitDir, "unit.json"), "utf8"));
     const headers = readDir(join(unitDir, "include"));
     const extensions = readDir(join(unitDir, "extends"));
-    const sources = readDir(join(unitDir, "src"));
+    const sources = new Map<string, string>();
+    const privateHeaders = new Map<string, string>();
+    for (const [name, text] of readDir(join(unitDir, "src"))) {
+      if (/^[a-z0-9_]+\.c$/.test(name)) sources.set(name, text);
+      else if (HEADER_NAME.test(name)) privateHeaders.set(name, text);
+      else throw new Error(`units/${id}/src: unexpected file ${name}`);
+    }
     for (const name of [...headers.keys(), ...extensions.keys()]) {
       if (!HEADER_NAME.test(name)) throw new Error(`units/${id}: unexpected header name ${name}`);
-    }
-    for (const name of sources.keys()) {
-      if (!/^[a-z0-9_]+\.c$/.test(name))
-        throw new Error(`units/${id}/src: unexpected file ${name}`);
     }
     const failTests = new Map<string, { source: string; expect: string }>();
     for (const name of readdirSync(unitDir)
@@ -163,6 +196,12 @@ export function loadUnits(dir: string = UNITS_DIR): Unit[] {
         throw new Error(`units/${id}/${name}: missing "// expect-asm: <regular expression>" line`);
       asmTests.set(name, { source, expect: new RegExp(expect) });
     }
+    const sameTests = new Map<string, string>();
+    for (const name of readdirSync(unitDir)
+      .filter((file) => /^same-.*\.c$/.test(file))
+      .sort()) {
+      sameTests.set(name, readFileSync(join(unitDir, name), "utf8"));
+    }
     const crossCheckPath = join(unitDir, "crosscheck.c");
     const crossCheck = existsSync(crossCheckPath) ? readFileSync(crossCheckPath, "utf8") : null;
     if ((crossCheck === null) === (metadata.crossCheckSkipped === undefined)) {
@@ -177,12 +216,14 @@ export function loadUnits(dir: string = UNITS_DIR): Unit[] {
       headers,
       extends: extensions,
       sources,
+      privateHeaders,
       test: {
         source: readFileSync(join(unitDir, "test.c"), "utf8"),
         expected: readFileSync(join(unitDir, "test.expected.txt"), "utf8"),
       },
       failTests,
       asmTests,
+      sameTests,
       crossCheck,
     });
   }

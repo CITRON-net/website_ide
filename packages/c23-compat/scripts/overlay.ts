@@ -141,8 +141,11 @@ async function buildArchive(units: readonly Unit[], headers: Tree): Promise<Uint
   for (const unit of units) {
     for (const [name, source] of unit.sources) {
       const object = `${unit.id}__${name.replace(/\.c$/, ".o")}`;
+      // The unit's private headers (src/*.h) sit beside the source, so
+      // `#include "name.h"` finds them; other units cannot see them.
       const result = await clang([...LIBRARY_FLAGS, "-c", name, "-o", object], {
         ...headers,
+        ...Object.fromEntries(unit.privateHeaders),
         [name]: source,
       });
       const bytes = result.files[object];

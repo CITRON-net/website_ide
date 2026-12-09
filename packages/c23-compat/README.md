@@ -2,7 +2,7 @@
 
 C23 library functions that the browser C toolchain does not have yet, packaged so that each one can be removed on its own once the C library provides it.
 
-**Task:** REL-01a, proposed for the [implementation checklist](https://github.com/Klisson-net/project-info/blob/main/TODO.md). **Status:** not yet used by the IDE. The C toolchain bundle ([`packages/toolchain`](../toolchain), WEB-02) ships it as `c23-compat.tar`; compiling from the IDE is WEB-05. [Using it from the runtime](#using-it-from-the-runtime) is the contract for them.
+**Tasks:** REL-01a (the module) and REL-01b (formatted I/O and `0b` parsing), proposed for the [implementation checklist](https://github.com/Klisson-net/project-info/blob/main/TODO.md). **Status:** not yet used by the IDE. The C toolchain bundle ([`packages/toolchain`](../toolchain), WEB-02) ships it as `c23-compat.tar`; compiling from the IDE is WEB-05. [Using it from the runtime](#using-it-from-the-runtime) is the contract for them.
 
 ## Why it exists
 
@@ -12,7 +12,7 @@ It is an **overlay**: extra headers and a small static library that sit beside t
 
 ## What it provides
 
-[INVENTORY.md](INVENTORY.md) lists all 138 C23 library items this module tracks, with each one's status in the pinned C library, with the overlay, and the unit or planned task that covers it. Summary for `@yowasp/clang` 21.1.4-3 (wasi-libc `93bd1f60`):
+[INVENTORY.md](INVENTORY.md) lists all 141 C23 library items this module tracks, with each one's status in the pinned C library, with the overlay, and the unit or planned task that covers it. Summary for `@yowasp/clang` 21.1.4-3 (wasi-libc `93bd1f60`):
 
 | Unit                                             | Adds                                                                                                                                                             | Kind                         |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
@@ -26,12 +26,15 @@ It is an **overlay**: extra headers and a small static library that sit beside t
 | [`time-posix-names`](units/time-posix-names)     | `gmtime_r`, `localtime_r`, `timegm` declared in `<time.h>`                                                                                                       | Declarations only            |
 | [`timespec_getres`](units/timespec_getres)       | `timespec_getres` in `<time.h>`                                                                                                                                  | New function                 |
 | [`stdint-widths`](units/stdint-widths)           | `INT8_WIDTH` … `WINT_WIDTH` in `<stdint.h>`                                                                                                                      | Macros only                  |
+| [`strtol-binary`](units/strtol-binary)           | `0b` and `0B` prefixes in `strtol`, `strtoll`, `strtoul`, `strtoull`, `strtoimax`, `strtoumax` and the six `wcsto*` equivalents                                  | Replaced functions           |
+| [`printf-c23`](units/printf-c23)                 | `%b`, `%B`, `%wN` and `%wfN` in the 14 `printf` and `wprintf` functions; `_PRINTF_NAN_LEN_MAX` in `<stdio.h>`                                                    | Replaced functions           |
+| [`scanf-c23`](units/scanf-c23)                   | `%b`, `0b` for `%i`, `%wN` and `%wfN` in the 12 `scanf` and `wscanf` functions                                                                                   | Replaced functions           |
+| [`inttypes-binary`](units/inttypes-binary)       | `PRIb…`, `PRIB…` and `SCNb…` in `<inttypes.h>`                                                                                                                   | Macros only                  |
 
 "Declarations only" means the C library already contains the function but declares it only for POSIX or GNU programs, so a strict `-std=c23` program cannot call it.
 
 Still missing, and planned as separate tasks (proposed in the handbook checklist):
 
-- **REL-01b** — `printf`/`scanf` `%b`, `%B`, `%wN`, `%wfN`; `strtol`, `strtoimax`, `wcstol` and their relatives reading `0b`; the `PRIb`/`SCNb` macros. These change functions the C library already has, so they need a different technique (wrapping them at link time) and their own review.
 - **REL-01c** — the new `<math.h>` functions (`sinpi`, `exp10m1`, `rootn`, `roundeven`, `fmaximum`, …), `FLT_SNAN` and `*_IS_IEC_60559` in `<float.h>`.
 - **REL-01d** — `char8_t`, `mbrtoc8`, `c8rtomb`; `const`-preserving `strchr`, `bsearch`, `wcschr` and relatives; `assert(...)` with commas; the new `<fenv.h>` functions; and the `__STDC_VERSION_*_H__` macros of headers that become complete.
 
@@ -64,6 +67,18 @@ Properties that `pnpm check` verifies on every run:
 - **Strict C23 is respected.** Every unit's test compiles with `-std=c23` and `-std=c2y`, `-pedantic-errors -Wall -Wextra -Werror`.
 - **The headers match C23 exactly.** Each function has its C23 type, each header declares exactly the names C23 lists for it (plus reserved ones), a program may define ordinary names as macros before including it, and it can be included in any order and more than once.
 
+### Replacing a function the C library already has
+
+C23 changed some functions that the C library already defines: `printf` gained `%b`, `strtol` reads `0b`. A unit cannot simply define `printf` again, since the C library's archive already does. Instead, its `extends/` header redeclares the function with an assembler name, as glibc does for its own C23 `strtol`:
+
+```c
+int printf(const char *restrict, ...) __asm__("__klisson_c23_printf");
+```
+
+Because the header does this only under the C23 guard, a C23 program's calls to `printf` link to `__klisson_c23_printf` in `libc23compat.a`, while C17 programs, and the C library's own calls, still reach the C library's `printf`. The prototype is unchanged, so `&printf`, `-Wformat` and the builtin optimisations keep working. The replacement handles only what C23 added and passes everything else to the C library's function, which it reaches by its real name (`__asm__("vfprintf")`). A format without a C23 conversion goes straight to the C library, so its output and speed are exactly the C library's.
+
+The unit lists the functions in `replaces` in `unit.json`. `pnpm check` then verifies (step 11) that each is redirected in C23 and C2y and not in C17, that the archive defines every replacement, and that each `same-*.c` program, which uses only what C17 already had, prints the same with and without the overlay.
+
 `pnpm crosscheck` also compares the results with a second implementation, the native glibc. [CONFORMANCE.md](CONFORMANCE.md) maps each C23 requirement to the check that covers it, with the results of planting deliberate faults and the limits of the checks. [UPSTREAM.md](UPSTREAM.md) tracks each unit's upstream patch and holds the quarterly check log.
 
 ## Commands
@@ -72,7 +87,7 @@ Run them in `packages/c23-compat`, or from the repository root with `pnpm --filt
 
 | Command                                | What it does                                                                                       |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `pnpm check`                           | All checks below, with the pinned toolchain (about 50 seconds). CI runs it on every pull request.  |
+| `pnpm check`                           | All checks below, with the pinned toolchain (about 100 seconds). CI runs it on every pull request. |
 | `pnpm crosscheck`                      | Builds each `crosscheck.c` natively and for WebAssembly and compares the output. CI runs it too.   |
 | `pnpm check --markdown > INVENTORY.md` | The same, then rewrites [INVENTORY.md](INVENTORY.md). Commit it whenever an item's status changes. |
 | `pnpm build`                           | Writes the overlay and `manifest.json` to `dist/` for the runtime to bundle.                       |
@@ -89,7 +104,8 @@ Run them in `packages/c23-compat`, or from the repository root with `pnpm --filt
 7. checks that a C17 program is byte-identical with and without the overlay, even when it uses the new names for its own functions;
 8. checks that each header the overlay adds or extends declares exactly the `identifiers` its units list, plus reserved names, and nothing below C23;
 9. checks that the overlay's header text uses no name a program may define as a macro;
-10. compiles each of those headers twice, before and after every other standard header.
+10. compiles each of those headers twice, before and after every other standard header;
+11. for a unit that `replaces` functions: checks that C23 and C2y programs call the replacements and C17 programs never do, that the archive defines them, and that each `same-*.c` prints the same with and without the overlay.
 
 `pnpm crosscheck` compiles each unit's `crosscheck.c` with the native compiler (`clang`, or `KLISSON_NATIVE_CC`) and C library, runs it in UTC, then builds it for WebAssembly with the overlay in C23 and C2y, and requires identical output. CI runs it on Ubuntu 24.04 (Clang 18, glibc 2.39).
 
@@ -102,10 +118,12 @@ A unit is one folder in `units/`. Nothing else lists the units, so adding or del
 ```text
 units/memset_explicit/
   unit.json            title, C23 clause, the inventory items it provides ("provides"),
-                       and every name C23 adds to the header for them ("identifiers")
+                       every name C23 adds to the header for them ("identifiers"),
+                       and the C library functions it replaces ("replaces", optional)
   extends/string.h     declarations appended to <string.h> (optional)
   include/<name>.h     a header the C library does not have at all (optional)
   src/*.c              definitions compiled into libc23compat.a (optional)
+  src/*.h              private headers that only this unit's src/*.c include (optional)
   test.c               a program that exercises everything the unit adds
   test.expected.txt    its exact standard output
   fail-*.c             programs that must not compile (optional); the first line
@@ -113,9 +131,11 @@ units/memset_explicit/
   asm-*.c              programs whose -O2 assembly must match a regular expression
                        (optional): // expect-asm: ...
   crosscheck.c         a program whose output must equal a native C library's
+  same-*.c             for a unit that replaces functions: programs using only what
+                       C17 had, whose output must not change with the overlay
 ```
 
-`unit.json` may also give `testLinkFlags` for the unit's test, as `strfrom` does to link the long-double `printf` support. `identifiers` may use braces, as in `"stdc_leading_zeros{,_uc,_us}"`. A unit without `crosscheck.c` must say why in `crossCheckSkipped`, usually because the native C library does not have the function yet.
+`unit.json` may also give `testLinkFlags` for the unit's test, as `strfrom` does to link the long-double `printf` support. `identifiers` may use braces, as in `"stdc_leading_zeros{,_uc,_us}"`, and may be empty for a unit that only `replaces` functions. A unit without `crosscheck.c` must say why in `crossCheckSkipped`, usually because the native C library does not have the function yet.
 
 ## Adding a unit
 
@@ -124,7 +144,7 @@ units/memset_explicit/
 3. Follow the rules:
    - Declare things only for C23 and later. The wrappers already do this for `extends/`; a new header in `include/` should `#error` below C23, as `stdbit.h` does.
    - Use reserved names (`__klisson_…`, `__KLISSON_…`) for anything that is not part of the standard, and no parameter names in declarations.
-   - Do not replace a function the C library already defines. That needs the REL-01b technique and review.
+   - Do not define a function the C library already defines. Replace it as described in [Replacing a function the C library already has](#replacing-a-function-the-c-library-already-has), list it in `replaces`, keep the C library's behaviour for everything C23 did not change, and add a `same-*.c` that shows it.
    - Do not define a header's `__STDC_VERSION_*_H__` macro unless the header is then complete.
    - Where C23 leaves behaviour undefined and the unit chooses something, write it in a comment and test it.
    - Mark every file that ends up in programs `SPDX-License-Identifier: MIT-0` (see [Licence](#licence)).
@@ -179,7 +199,7 @@ When the last unit is gone, or the runtime no longer needs any of it:
 3. for a project whose standard is in `standards` (today `c23` and `c2y`), places `c23-compat/` in the compiler's working directory, adds `compileFlags` to every compile step and adds `linkInputs` after the program's object files on the link step;
 4. for every other standard, adds nothing.
 
-The overlay is 15 files, 28 KB uncompressed (the archive is 9.8 KB).
+The overlay is 26 files, 84 KB uncompressed (the archive is 53 KB).
 
 ## Known limits
 
@@ -188,6 +208,9 @@ The overlay is 15 files, 28 KB uncompressed (the archive is 9.8 KB).
 - **Single thread.** `call_once` assumes the single-threaded `wasm32-wasip1` target. A threaded target would need the C library's implementation.
 - **Tested in Chromium only** (headless Chromium 158, through the same compiler and WASI host), like WEB-01. Firefox and Safari follow with the runtime's browser matrix (F-03, WEB-05).
 - **Not everything can be checked automatically.** [CONFORMANCE.md](CONFORMANCE.md#what-the-checks-cannot-prove) lists what the checks cannot prove, such as `restrict` qualifiers (reviewed by hand) and undefined behaviour.
+- **Clang 21 does not know `%wN` and `%wfN` yet.** With `-Wformat` (part of `-Wall`) it warns about every `%w32d`, and `-Werror` turns the warning into an error, although the program is valid C23 and runs correctly. Support is pending upstream (llvm-project pull request 199991); until a Clang with it is pinned, the IDE should explain this warning rather than hide it. `%b`, `%B` and the `PRIb`/`SCNb` macros are already checked correctly.
+- **Formats with a C23 conversion are slower.** The replacements format each conversion of such a format through the C library separately, so a `printf` with `%b` costs a few C library calls; formats without one cost a single extra check.
+- **Numbered arguments (`%1$d`) stop at 9 in `printf` formats with a C23 conversion**, as in musl (its `NL_ARGMAX`), and must not leave gaps or mix with unnumbered ones, as POSIX requires.
 - **`stdint-widths` values are for wasm32.** Its test checks each width against the type's size and maximum, so a different target fails the check instead of compiling with wrong values.
 
 ## Licence
