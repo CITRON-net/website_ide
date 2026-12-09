@@ -96,37 +96,38 @@ Toolchain: @yowasp/clang 21.1.4-3 (clang version 21.1.4 (https://github.com/YoWA
 | `<math.h>` | powr | missing | missing |  | REL-01c |
 | `<math.h>` | rootn | missing | missing |  | REL-01c |
 | `<math.h>` | rsqrt | missing | missing |  | REL-01c |
-| `<math.h>` | roundeven | missing | missing |  | REL-01c |
-| `<math.h>` | fromfp | missing | missing |  | REL-01c |
-| `<math.h>` | ufromfp | missing | missing |  | REL-01c |
-| `<math.h>` | fromfpx | missing | missing |  | REL-01c |
-| `<math.h>` | ufromfpx | missing | missing |  | REL-01c |
-| `<math.h>` | fmaximum | missing | missing |  | REL-01c |
-| `<math.h>` | fminimum | missing | missing |  | REL-01c |
-| `<math.h>` | fmaximum\_mag | missing | missing |  | REL-01c |
-| `<math.h>` | fminimum\_mag | missing | missing |  | REL-01c |
-| `<math.h>` | fmaximum\_num | missing | missing |  | REL-01c |
-| `<math.h>` | fminimum\_num | missing | missing |  | REL-01c |
-| `<math.h>` | fmaximum\_mag\_num | missing | missing |  | REL-01c |
-| `<math.h>` | fminimum\_mag\_num | missing | missing |  | REL-01c |
-| `<math.h>` | nextup | missing | missing |  | REL-01c |
-| `<math.h>` | nextdown | missing | missing |  | REL-01c |
-| `<math.h>` | llogb | missing | missing |  | REL-01c |
-| `<math.h>` | canonicalize | missing | missing |  | REL-01c |
-| `<math.h>` | totalorder | missing | missing |  | REL-01c |
-| `<math.h>` | totalordermag | missing | missing |  | REL-01c |
-| `<math.h>` | getpayload | missing | missing |  | REL-01c |
-| `<math.h>` | setpayload | missing | missing |  | REL-01c |
-| `<math.h>` | setpayloadsig | missing | missing |  | REL-01c |
+| `<math.h>` | roundeven | missing | provided | [math-rounding](units/math-rounding) | REL-01c |
+| `<math.h>` | fromfp | missing | provided | [math-rounding](units/math-rounding) | REL-01c |
+| `<math.h>` | ufromfp | missing | provided | [math-rounding](units/math-rounding) | REL-01c |
+| `<math.h>` | fromfpx | missing | provided | [math-rounding](units/math-rounding) | REL-01c |
+| `<math.h>` | ufromfpx | missing | provided | [math-rounding](units/math-rounding) | REL-01c |
+| `<math.h>` | fmaximum | missing | provided | [math-minmax](units/math-minmax) | REL-01c |
+| `<math.h>` | fminimum | missing | provided | [math-minmax](units/math-minmax) | REL-01c |
+| `<math.h>` | fmaximum\_mag | missing | provided | [math-minmax](units/math-minmax) | REL-01c |
+| `<math.h>` | fminimum\_mag | missing | provided | [math-minmax](units/math-minmax) | REL-01c |
+| `<math.h>` | fmaximum\_num | missing | provided | [math-minmax](units/math-minmax) | REL-01c |
+| `<math.h>` | fminimum\_num | missing | provided | [math-minmax](units/math-minmax) | REL-01c |
+| `<math.h>` | fmaximum\_mag\_num | missing | provided | [math-minmax](units/math-minmax) | REL-01c |
+| `<math.h>` | fminimum\_mag\_num | missing | provided | [math-minmax](units/math-minmax) | REL-01c |
+| `<math.h>` | nextup | missing | provided | [math-ieee-bits](units/math-ieee-bits) | REL-01c |
+| `<math.h>` | nextdown | missing | provided | [math-ieee-bits](units/math-ieee-bits) | REL-01c |
+| `<math.h>` | llogb | missing | provided | [math-ieee-bits](units/math-ieee-bits) | REL-01c |
+| `<math.h>` | canonicalize | missing | provided | [math-ieee-bits](units/math-ieee-bits) | REL-01c |
+| `<math.h>` | totalorder | missing | missing |  | optional |
+| `<math.h>` | totalordermag | missing | missing |  | optional |
+| `<math.h>` | getpayload | missing | missing |  | optional |
+| `<math.h>` | setpayload | missing | missing |  | optional |
+| `<math.h>` | setpayloadsig | missing | missing |  | optional |
 | `<math.h>` | fadd, faddl, daddl | missing | missing |  | REL-01c |
 | `<math.h>` | fsub, fsubl, dsubl | missing | missing |  | REL-01c |
 | `<math.h>` | fmul, fmull, dmull | missing | missing |  | REL-01c |
 | `<math.h>` | fdiv, fdivl, ddivl | missing | missing |  | REL-01c |
 | `<math.h>` | ffma, ffmal, dfmal | missing | missing |  | REL-01c |
 | `<math.h>` | fsqrt, fsqrtl, dsqrtl | missing | missing |  | REL-01c |
-| `<math.h>` | iscanonical, issignaling, issubnormal, iszero | missing | missing |  | REL-01c |
-| `<math.h>` | FP\_INT\_\* rounding macros | missing | missing |  | REL-01c |
-| `<math.h>` | FP\_LLOGB0, FP\_LLOGBNAN | missing | missing |  | REL-01c |
+| `<math.h>` | iscanonical, issignaling, issubnormal, iszero | missing | provided | [math-ieee-bits](units/math-ieee-bits) | REL-01c |
+| `<math.h>` | FP\_INT\_\* rounding macros | missing | provided | [math-rounding](units/math-rounding) | REL-01c |
+| `<math.h>` | FP\_LLOGB0, FP\_LLOGBNAN | missing | provided | [math-ieee-bits](units/math-ieee-bits) | REL-01c |
+| `<tgmath.h>` | type-generic macros for the C23 \<math.h\> functions | missing | missing |  | REL-01c |
 | `<math.h>` | \_\_STDC\_VERSION\_MATH\_H\_\_ | missing | missing |  | REL-01c |
 | `<tgmath.h>` | \_\_STDC\_VERSION\_TGMATH\_H\_\_ | missing | missing |  | REL-01c |
 | `<fenv.h>` | fesetexcept, fetestexceptflag | missing | missing |  | REL-01d |
@@ -143,8 +144,8 @@ Toolchain: @yowasp/clang 21.1.4-3 (clang version 21.1.4 (https://github.com/YoWA
 | `<limits.h>` | \_\_STDC\_VERSION\_LIMITS\_H\_\_ | missing | missing |  | REL-01d |
 | `<stdint.h>` | \*\_WIDTH in \<stdint.h\> | missing | provided | [stdint-widths](units/stdint-widths) |  |
 | `<stdint.h>` | \_\_STDC\_VERSION\_STDINT\_H\_\_ | missing | missing |  | REL-01d |
-| `<float.h>` | FLT\_SNAN, DBL\_SNAN, LDBL\_SNAN | missing | missing |  | REL-01c |
-| `<float.h>` | FLT\_IS\_IEC\_60559, DBL\_IS\_IEC\_60559, LDBL\_IS\_IEC\_60559 | missing | missing |  | REL-01c |
+| `<float.h>` | FLT\_SNAN, DBL\_SNAN, LDBL\_SNAN | missing | provided | [float-snan](units/float-snan) | REL-01c |
+| `<float.h>` | FLT\_IS\_IEC\_60559, DBL\_IS\_IEC\_60559, LDBL\_IS\_IEC\_60559 | missing | provided | [float-snan](units/float-snan) | REL-01c |
 | `<float.h>` | FLT\_NORM\_MAX, DBL\_NORM\_MAX, LDBL\_NORM\_MAX | provided | provided |  |  |
 | `<float.h>` | INFINITY and NAN in \<float.h\> | provided | provided |  |  |
 | `<float.h>` | \_\_STDC\_VERSION\_FLOAT\_H\_\_ | missing | missing |  | REL-01d |
