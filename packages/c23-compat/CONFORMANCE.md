@@ -109,6 +109,27 @@ Clause numbers follow ISO/IEC 9899:2024 (N3220 numbering). The letters refer to 
 - All 42 macros exist (D), and `-Wformat` accepts each one with exactly its type (B: the test builds with `-Werror`). Each `SCNb` macro writes exactly the bytes of its type, and the largest value of each type survives a round trip through `PRIb`, `PRIB` and `SCNb`. B. Same printing and reading as glibc for a value of each type's minimum width. C.
 - `PRIB` is optional in C23; it is defined because `printf` supports `%B`.
 
+### math-rounding — `roundeven`, `fromfp`, `ufromfp`, `fromfpx`, `ufromfpx`, `FP_INT_*` (7.12, 7.12.9.8 to 7.12.9.11)
+
+- Exact types (A); the five `FP_INT_*` macros are distinct and usable in `#if`, with glibc's values.
+- `roundeven` agrees with `rint`, which rounds to nearest even on this target, on 300 000 values per type, many of them ties, plus a table of ties, signed zeros, infinities and the largest non-integers. B.
+- `fromfp` and `ufromfp` agree with `ceil`, `floor`, `trunc`, `round` and `roundeven` for every direction, and the range test is checked at every boundary of every width from 1 to the precision plus 2, then widths 0 (always a domain error, giving a NaN), 200 and `UINT_MAX`. C23's example `ufromfp(-3.0, FP_INT_UPWARD, UINT_WIDTH)` is a domain error. B. Identical to glibc on 20 105 lines of in-range results; glibc 2.39 still returns `intmax_t` (the pre-C23 type), so out-of-range cases, whose value it leaves unspecified, are only counted. C.
+
+### math-minmax — the `fmaximum` and `fminimum` families (7.12.12.4 to 7.12.12.11, F.10.9.4, F.10.9.5)
+
+- Exact types of the 24 functions (A). Every pair of −∞, −2, −1.5, −0, +0, 1.5, 2, +∞, a quiet and a signaling NaN, for each function and type, matches a reference built from each value's position in the order, which shares no code with the unit; a NaN result is always quiet. 200 000 random pairs agree with `fmax`, `fmin` and `fabs` where those are exact references. B. Identical to glibc on 20 100 lines. C.
+- Direct calls of `fmaximum_numl` and `fminimum_numl` compile (they crash the pinned Clang without the unit's workaround). B.
+
+### math-ieee-bits — `nextup`, `nextdown`, `llogb`, `canonicalize`, `FP_LLOGB0`, `FP_LLOGBNAN` and four classification macros (7.12, 7.12.3, 7.12.6.10, 7.12.11.5 to 7.12.11.7)
+
+- Exact types (A). `FP_LLOGB0` and `FP_LLOGBNAN` are `LONG_MIN`, which 7.12 requires since `FP_ILOGB0` and `FP_ILOGBNAN` are `INT_MIN`.
+- On 200 022 encodings per type (every class, both signs, random bits), each result is compared with the encoding read bit by bit: the four macros against the class, `nextup` and `nextdown` against the neighbouring encoding (bits ± 1), `llogb` against `ilogb` and its three special values, and `canonicalize` copies exactly and quiets signaling NaNs. Each macro evaluates its argument once. B. Identical to glibc on 39 831 lines (encodings printed in hexadecimal, since C libraries print subnormals differently with `%a`). C.
+
+### float-snan — `FLT_SNAN`, `DBL_SNAN`, `LDBL_SNAN`, `*_IS_IEC_60559` (5.2.5.3.3)
+
+- The `*_IS_IEC_60559` macros are 1 and usable in `#if`, and the types have the binary32, binary64 and binary128 precision and exponent range. The signaling NaN macros have their types and initialize static, automatic and `constexpr` objects with a signaling NaN, also behind unary `+` and `-`. B.
+- No cross-check: on the CI runner these macros come from Clang 18's `<float.h>`, which lacks them.
+
 ## Fault injection
 
 To check that the checks catch real mistakes, each fault below was planted in a clean tree, the relevant checks were run, and the file was restored (2026-12-07).
@@ -146,6 +167,27 @@ The REL-01b units, planted the same way on 2026-12-09 (B and C are each unit's `
 | `SCNb16` is `"b"`                                                          | B, C (`-Wformat` error)                             |
 | `PRIB64` lacks the 64-bit modifier                                         | B, C (`-Wformat` error)                             |
 
+The REL-01c part 1 units, planted the same way on 2026-12-09:
+
+| Fault planted                                                 | Caught by                        |
+| ------------------------------------------------------------- | -------------------------------- |
+| `roundeven` rounds ties away from zero                        | B (168 647 failures), C          |
+| `fromfp` accepts 2^(width−1)                                  | B (5 718 failures)               |
+| `fromfp` accepts width 0                                      | B                                |
+| `ufromfp` accepts −1                                          | B (113 287 failures)             |
+| `fmaximum` does not order −0 below +0                         | B, C                             |
+| the `_num` forms return a NaN when only one argument is a NaN | B, C                             |
+| `fmaximum_mag` returns x for equal magnitudes                 | B, C                             |
+| `nextup` stops at the largest finite value                    | B, C                             |
+| `canonicalize` keeps a signaling NaN                          | B, C                             |
+| `issubnormal` misses positive subnormals                      | B, C                             |
+| `iscanonical` evaluates its argument twice                    | B                                |
+| `FP_LLOGBNAN` is `LONG_MAX`                                   | A (`#error`), C                  |
+| `LDBL_SNAN` is a quiet NaN                                    | B                                |
+| `llogb(±∞)` falls through to `ilogb`                          | **not caught**: same result here |
+
+The last one cannot be observed on this target: `ilogb(∞)` is `INT_MAX`, and `long` is as wide as `int`, so `LONG_MAX` is the same value. The cross-check runs on a 64-bit native target but compares only the target-independent spelling `LONG_MAX`, and glibc's own `llogb` gives it.
+
 A twelfth fault, `vswprintf` returning the count after a failed write, turned out to change nothing: the formatting engine already returns −1 for a failed write.
 
 ## What the checks cannot prove
@@ -158,6 +200,7 @@ A twelfth fault, `vswprintf` returning the count after a failed write, turned ou
 - **Exact standard wording.** The ISO text itself was not available here. Clause numbers come from the N3220 draft's contents; behaviour from the C23 proposals (N3022 for `<stdbit.h>`, N2840 for `call_once`), glibc's manual and FreeBSD's manual pages, which agree with each other.
 - **Clang's format checking.** Clang 21 does not know `%wN` and `%wfN`, so `-Wformat` cannot check them; the tests switch it off around those lines, and B checks the stored and printed types instead. See the README's known limits.
 - **Values out of range in `scanf`.** C23 leaves them undefined. This module does what musl does (the largest value, `ERANGE`); glibc differs, so the cross-check skips them.
+- **Floating-point exceptions.** WebAssembly has none, so "invalid" and "inexact" cannot be tested; the REL-01c units' handling of them is reviewed by reading only.
 - **Browsers.** The checks run the programs in Node.js through the IDE's WASI host. A run in each supported browser comes with the runtime (WEB-05).
 
 ## Keeping it true

@@ -2,7 +2,7 @@
 
 C23 library functions that the browser C toolchain does not have yet, packaged so that each one can be removed on its own once the C library provides it.
 
-**Tasks:** REL-01a (the module) and REL-01b (formatted I/O and `0b` parsing), proposed for the [implementation checklist](https://github.com/Klisson-net/project-info/blob/main/TODO.md). **Status:** not yet used by the IDE. The C toolchain bundle ([`packages/toolchain`](../toolchain), WEB-02) ships it as `c23-compat.tar`; compiling from the IDE is WEB-05. [Using it from the runtime](#using-it-from-the-runtime) is the contract for them.
+**Tasks:** REL-01a (the module), REL-01b (formatted I/O and `0b` parsing) and REL-01c (`<math.h>` and `<float.h>`, in progress), proposed for the [implementation checklist](https://github.com/Klisson-net/project-info/blob/main/TODO.md). **Status:** not yet used by the IDE. The C toolchain bundle ([`packages/toolchain`](../toolchain), WEB-02) ships it as `c23-compat.tar`; compiling from the IDE is WEB-05. [Using it from the runtime](#using-it-from-the-runtime) is the contract for them.
 
 ## Why it exists
 
@@ -12,7 +12,7 @@ It is an **overlay**: extra headers and a small static library that sit beside t
 
 ## What it provides
 
-[INVENTORY.md](INVENTORY.md) lists all 141 C23 library items this module tracks, with each one's status in the pinned C library, with the overlay, and the unit or planned task that covers it. Summary for `@yowasp/clang` 21.1.4-3 (wasi-libc `93bd1f60`):
+[INVENTORY.md](INVENTORY.md) lists all 142 C23 library items this module tracks, with each one's status in the pinned C library, with the overlay, and the unit or planned task that covers it. Summary for `@yowasp/clang` 21.1.4-3 (wasi-libc `93bd1f60`):
 
 | Unit                                             | Adds                                                                                                                                                             | Kind                         |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
@@ -30,12 +30,19 @@ It is an **overlay**: extra headers and a small static library that sit beside t
 | [`printf-c23`](units/printf-c23)                 | `%b`, `%B`, `%wN` and `%wfN` in the 14 `printf` and `wprintf` functions; `_PRINTF_NAN_LEN_MAX` in `<stdio.h>`                                                    | Replaced functions           |
 | [`scanf-c23`](units/scanf-c23)                   | `%b`, `0b` for `%i`, `%wN` and `%wfN` in the 12 `scanf` and `wscanf` functions                                                                                   | Replaced functions           |
 | [`inttypes-binary`](units/inttypes-binary)       | `PRIb…`, `PRIB…` and `SCNb…` in `<inttypes.h>`                                                                                                                   | Macros only                  |
+| [`math-rounding`](units/math-rounding)           | `roundeven`, `fromfp`, `ufromfp`, `fromfpx`, `ufromfpx` and `FP_INT_*` in `<math.h>`                                                                             | New functions                |
+| [`math-minmax`](units/math-minmax)               | `fmaximum`, `fminimum` and their `_mag`, `_num` and `_mag_num` forms in `<math.h>`                                                                               | New functions                |
+| [`math-ieee-bits`](units/math-ieee-bits)         | `nextup`, `nextdown`, `llogb`, `canonicalize`, `FP_LLOGB0`, `FP_LLOGBNAN`, `iscanonical`, `issignaling`, `issubnormal`, `iszero` in `<math.h>`                   | New functions and macros     |
+| [`float-snan`](units/float-snan)                 | `FLT_SNAN`, `DBL_SNAN`, `LDBL_SNAN` and `*_IS_IEC_60559` in `<float.h>`                                                                                          | Macros only                  |
 
 "Declarations only" means the C library already contains the function but declares it only for POSIX or GNU programs, so a strict `-std=c23` program cannot call it.
 
 Still missing, and planned as separate tasks (proposed in the handbook checklist):
 
-- **REL-01c** — the new `<math.h>` functions (`sinpi`, `exp10m1`, `rootn`, `roundeven`, `fmaximum`, …), `FLT_SNAN` and `*_IS_IEC_60559` in `<float.h>`.
+- **REL-01c**, the rest of it: the functions that approximate (`sinpi` and the other π functions, `exp10m1`, `exp2m1`, `logp1`, `log2p1`, `log10p1`, `compoundn`, `pown`, `powr`, `rootn`, `rsqrt`), the narrowing operations (`fadd`, `dmull`, …), the type-generic macros of `<tgmath.h>` for the new functions, and the version macros of `<math.h>` and `<tgmath.h>`.
+
+`totalorder`, `totalordermag`, `getpayload`, `setpayload` and `setpayloadsig` are not planned. C23 declares them only for implementations that define `__STDC_IEC_60559_BFP__` and programs that define `__STDC_WANT_IEC_60559_EXT__` (Annex F). This target defines neither, because WebAssembly has no floating-point exceptions or rounding modes.
+
 - **REL-01d** — `char8_t`, `mbrtoc8`, `c8rtomb`; `const`-preserving `strchr`, `bsearch`, `wcschr` and relatives; `assert(...)` with commas; the new `<fenv.h>` functions; and the `__STDC_VERSION_*_H__` macros of headers that become complete.
 
 ## How it works
@@ -87,7 +94,7 @@ Run them in `packages/c23-compat`, or from the repository root with `pnpm --filt
 
 | Command                                | What it does                                                                                       |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `pnpm check`                           | All checks below, with the pinned toolchain (about 100 seconds). CI runs it on every pull request. |
+| `pnpm check`                           | All checks below, with the pinned toolchain (about two minutes). CI runs it on every pull request. |
 | `pnpm crosscheck`                      | Builds each `crosscheck.c` natively and for WebAssembly and compares the output. CI runs it too.   |
 | `pnpm check --markdown > INVENTORY.md` | The same, then rewrites [INVENTORY.md](INVENTORY.md). Commit it whenever an item's status changes. |
 | `pnpm build`                           | Writes the overlay and `manifest.json` to `dist/` for the runtime to bundle.                       |
@@ -199,12 +206,14 @@ When the last unit is gone, or the runtime no longer needs any of it:
 3. for a project whose standard is in `standards` (today `c23` and `c2y`), places `c23-compat/` in the compiler's working directory, adds `compileFlags` to every compile step and adds `linkInputs` after the program's object files on the link step;
 4. for every other standard, adds nothing.
 
-The overlay is 26 files, 84 KB uncompressed (the archive is 53 KB).
+The overlay is 32 files, 105 KB uncompressed (the archive is 67 KB).
 
 ## Known limits
 
 - **`strfroml` formats like `printf("%Lf")`:** in this toolchain both need the program to be linked with `-lc-printscan-long-double`, or the C library stops the program with a message. Linking it by default is a profile decision (CORE-02).
 - **Invalid `strfrom*` formats.** C23 leaves anything other than `%[.precision]` followed by one of `a A e E f F g G` undefined. These functions store an empty string, set `errno` to `EINVAL` and return -1.
+- **Clang 21 crashes on `fmaximum_numl` and `fminimum_numl`.** It treats them as builtins and cannot lower the long double ones for WebAssembly. Unit `math-minmax` declares them with an assembler name, which makes Clang call the function instead. Remove that once the pinned Clang compiles `__builtin_fmaximum_numl`.
+- **No floating-point exceptions.** WebAssembly has none, so the "invalid" and "inexact" exceptions that C23 describes for `fromfp`, `fromfpx` and signaling NaNs cannot be observed. `fromfp` and its relatives raise them where `<fenv.h>` defines them; the `fmaximum` family and `canonicalize` do not, and would need to on a target with exceptions.
 - **Single thread.** `call_once` assumes the single-threaded `wasm32-wasip1` target. A threaded target would need the C library's implementation.
 - **Tested in Chromium only** (headless Chromium 158, through the same compiler and WASI host), like WEB-01. Firefox and Safari follow with the runtime's browser matrix (F-03, WEB-05).
 - **Not everything can be checked automatically.** [CONFORMANCE.md](CONFORMANCE.md#what-the-checks-cannot-prove) lists what the checks cannot prove, such as `restrict` qualifiers (reviewed by hand) and undefined behaviour.

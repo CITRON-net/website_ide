@@ -583,10 +583,21 @@ export const INVENTORY: readonly InventoryItem[] = [
     "fmaximum_mag_num",
     "fminimum_mag_num",
   ].map((name) => mathFamily(name)),
-  ...["nextup", "nextdown", "llogb", "canonicalize", "totalorder", "totalordermag"].map((name) =>
-    mathFamily(name),
+  ...["nextup", "nextdown", "llogb", "canonicalize"].map((name) => mathFamily(name)),
+  // Annex F only (F.10.12, F.10.13): declared when the implementation defines
+  // __STDC_IEC_60559_BFP__ (or __STDC_IEC_559__) and the program defines
+  // __STDC_WANT_IEC_60559_EXT__. This target defines neither, since
+  // WebAssembly has no floating-point exceptions or rounding modes.
+  ...["totalorder", "totalordermag", "getpayload", "setpayload", "setpayloadsig"].map(
+    (name): InventoryItem => ({
+      id: name,
+      header: "math.h",
+      clause: "F.10",
+      probe: { kind: "functions", names: [name, `${name}f`, `${name}l`] },
+      upstream: "missing",
+      note: "Optional: Annex F only, for implementations that define __STDC_IEC_60559_BFP__.",
+    }),
   ),
-  ...["getpayload", "setpayload", "setpayloadsig"].map((name) => mathFamily(name)),
   narrowingFamily("add", "fadd"),
   narrowingFamily("sub", "fsub"),
   narrowingFamily("mul", "fmul"),
@@ -623,6 +634,14 @@ export const INVENTORY: readonly InventoryItem[] = [
     header: "math.h",
     clause: "7.12",
     probe: { kind: "macros", names: ["FP_LLOGB0", "FP_LLOGBNAN"] },
+    upstream: "missing",
+    plan: "REL-01c",
+  },
+  {
+    id: "type-generic macros for the C23 <math.h> functions",
+    header: "tgmath.h",
+    clause: "7.27",
+    probe: { kind: "macros", names: ["roundeven", "fromfp", "fmaximum", "nextup", "llogb"] },
     upstream: "missing",
     plan: "REL-01c",
   },
