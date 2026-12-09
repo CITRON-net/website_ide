@@ -4,6 +4,7 @@
  */
 import type { BundleErrorCode, BundleProgress } from "@klisson/toolchain";
 import type { RunResult } from "./run.ts";
+import type { OutputChunk, StreamCounts, StreamLimits } from "./streams.ts";
 
 /** Page to compiler worker: build one C file. */
 export interface BuildRequest {
@@ -48,11 +49,30 @@ export interface RunRequest {
   readonly kind: "run";
   readonly runId: number;
   readonly wasm: Uint8Array;
+  /** Standard input, already checked against `limits.stdin`. */
+  readonly stdin: Uint8Array;
+  readonly limits: StreamLimits;
 }
 
+/** How the program ended, without its output: the page has it from the "output" messages. */
+export type ProgramEnded = RunResult extends infer Result
+  ? Result extends unknown
+    ? Omit<Result, "output">
+    : never
+  : never;
+
 /** Runner worker to page. */
-export interface RunnerMessage {
-  readonly kind: "ran";
-  readonly runId: number;
-  readonly result: RunResult;
-}
+export type RunnerMessage =
+  /**
+   * Output written since the last message, in order, and the counts so far.
+   * Sent while the program runs (see forward.ts); `chunks` can be empty when
+   * only the counts changed.
+   */
+  | {
+      readonly kind: "output";
+      readonly runId: number;
+      readonly chunks: readonly OutputChunk[];
+      readonly counts: StreamCounts;
+    }
+  /** The program ended. Every "output" message was sent before this one. */
+  | { readonly kind: "ran"; readonly runId: number; readonly result: ProgramEnded };

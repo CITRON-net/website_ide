@@ -2,8 +2,14 @@
 import type { BundleProgress } from "@klisson/toolchain";
 import { describe, expect, it, vi } from "vitest";
 import { BrowserRuntime, type RunStage, type WorkerLike } from "../src/client.ts";
-import type { BuildRequest, CompilerMessage, RunnerMessage, RunRequest } from "../src/protocol.ts";
-import type { RunResult } from "../src/run.ts";
+import type {
+  BuildRequest,
+  CompilerMessage,
+  ProgramEnded,
+  RunnerMessage,
+  RunRequest,
+} from "../src/protocol.ts";
+import { DEFAULT_STREAM_LIMITS, NO_OUTPUT, type StreamCounts } from "../src/streams.ts";
 
 /** A worker whose replies the test writes: `reply` is called with each posted message. */
 class ScriptedWorker implements WorkerLike {
@@ -44,11 +50,9 @@ const progress: BundleProgress = {
 };
 const wasm = new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]);
 const hello = new TextEncoder().encode('int main(void) { puts("hi"); }\n');
-const exited: RunResult = {
-  kind: "exited",
-  exitCode: 0,
-  output: [{ stream: "stdout", bytes: new TextEncoder().encode("hi\n") }],
-};
+const hi = { stream: "stdout", bytes: new TextEncoder().encode("hi\n") } as const;
+const afterHi: StreamCounts = { stdout: { written: 3, kept: 3 }, stderr: { written: 0, kept: 0 } };
+const exited: ProgramEnded = { kind: "exited", exitCode: 0, counts: afterHi };
 
 /** A compiler that downloads, starts, compiles and succeeds; and a runner that exits. */
 function setup(
@@ -60,6 +64,7 @@ function setup(
     worker.send({ kind: "built", runId, diagnostics: "a warning\n", wasm });
   },
   run: (request: RunRequest, worker: ScriptedWorker) => void = (request, worker) => {
+    worker.send({ kind: "output", runId: request.runId, chunks: [hi], counts: afterHi });
     worker.send({ kind: "ran", runId: request.runId, result: exited });
   },
 ) {
@@ -92,7 +97,7 @@ describe("BrowserRuntime", () => {
 
     const outcome = await runtime.run(hello, { onStage: (stage) => stages.push(stage) });
 
-    expect(outcome).toEqual({ ...exited, diagnostics: "a warning\n" });
+    expect(outcome).toEqual({ ...exited, diagnostics: "a warning\n", output: [hi] });
     expect(stages).toEqual([
       { stage: "toolchain", progress },
       { stage: "starting" },
@@ -102,7 +107,9 @@ describe("BrowserRuntime", () => {
     expect(compilers[0]?.posted).toEqual([
       { kind: "build", runId: 1, bundleBaseUrl: "https://ide.example/toolchain/", source: hello },
     ]);
-    expect(runners[0]?.posted).toEqual([{ kind: "run", runId: 1, wasm }]);
+    expect(runners[0]?.posted).toEqual([
+      { kind: "run", runId: 1, wasm, stdin: new Uint8Array(0), limits: DEFAULT_STREAM_LIMITS },
+    ]);
     expect(runners[0]?.terminated).toBe(true);
     expect(compilers[0]?.terminated).toBe(false);
     expect(runtime.busy).toBe(false);
@@ -181,16 +188,20 @@ describe("BrowserRuntime", () => {
   });
 
   it("passes on a program's runtime failure with the build's diagnostics", async () => {
-    const trapped: RunResult = {
+    const trapped: ProgramEnded = {
       kind: "runtime-failure",
       message: "RuntimeError: unreachable",
-      output: [],
+      counts: NO_OUTPUT,
     };
     const { runtime } = setup(undefined, (request, worker) => {
       worker.send({ kind: "ran", runId: request.runId, result: trapped });
     });
 
-    await expect(runtime.run(hello)).resolves.toEqual({ ...trapped, diagnostics: "a warning\n" });
+    await expect(runtime.run(hello)).resolves.toEqual({
+      ...trapped,
+      diagnostics: "a warning\n",
+      output: [],
+    });
   });
 
   it("replaces a compiler worker that failed", async () => {
@@ -321,6 +332,8 @@ describe("BrowserRuntime: stopping a run", () => {
       kind: "stopped",
       during: "running",
       diagnostics: "a warning\n",
+      output: [],
+      counts: NO_OUTPUT,
     });
     expect(runners[0]?.terminated).toBe(true);
     expect(runners[0]?.onmessage).toBeNull();
@@ -368,7 +381,13 @@ describe("BrowserRuntime: stopping a run", () => {
       },
     });
 
-    expect(outcome).toEqual({ kind: "stopped", during: "running", diagnostics: "a warning\n" });
+    expect(outcome).toEqual({
+      kind: "stopped",
+      during: "running",
+      diagnostics: "a warning\n",
+      output: [],
+      counts: NO_OUTPUT,
+    });
     expect(runners).toHaveLength(0);
     expect(compilers[0]?.terminated).toBe(false);
   });
@@ -433,5 +452,142 @@ describe("BrowserRuntime: stopping a run", () => {
     expect(runners[0]?.terminated).toBe(true);
     expect(compilers[0]?.terminated).toBe(true);
     expect(runtime.busy).toBe(false);
+  });
+});
+
+describe("BrowserRuntime: standard input and output (WEB-07)", () => {
+  const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
+  const counts = (stdout: number, stderr: number): StreamCounts => ({
+    stdout: { written: stdout, kept: stdout },
+    stderr: { written: stderr, kept: stderr },
+  });
+
+  it("sends the standard input and the limits to the runner", async () => {
+    const { runtime, runners } = setup();
+    const stdin = bytesOf("3 4\n");
+
+    await runtime.run(hello, { stdin, limits: { stdout: 10 } });
+
+    expect(runners[0]?.posted).toEqual([
+      {
+        kind: "run",
+        runId: 1,
+        wasm,
+        stdin,
+        limits: { ...DEFAULT_STREAM_LIMITS, stdout: 10 },
+      },
+    ]);
+  });
+
+  it("refuses an input longer than its limit before starting any worker", async () => {
+    const { runtime, compilers } = setup();
+
+    await expect(
+      runtime.run(hello, { stdin: bytesOf("12345"), limits: { stdin: 4 } }),
+    ).rejects.toThrow(RangeError);
+    await expect(
+      runtime.run(hello, { stdin: bytesOf("12345"), limits: { stdin: 4 } }),
+    ).rejects.toThrow("the standard input is 5 bytes, more than the 4-byte limit");
+    expect(compilers).toHaveLength(0);
+    expect(runtime.busy).toBe(false);
+    // An input exactly at the limit is fine.
+    await expect(
+      runtime.run(hello, { stdin: bytesOf("1234"), limits: { stdin: 4 } }),
+    ).resolves.toMatchObject({ kind: "exited" });
+  });
+
+  it.each([-1, 1.5, Number.NaN, 64 * 1024 * 1024 + 1])(
+    "refuses an invalid limit (%s) before starting any worker",
+    async (limit) => {
+      const { runtime, compilers } = setup();
+
+      await expect(runtime.run(hello, { limits: { stderr: limit } })).rejects.toThrow(
+        "the stderr limit must be a whole number of bytes",
+      );
+      expect(compilers).toHaveLength(0);
+    },
+  );
+
+  it("passes output on as it arrives, and gathers it in order in the outcome", async () => {
+    const a = { stream: "stdout", bytes: bytesOf("a\n") } as const;
+    const b = { stream: "stderr", bytes: bytesOf("b\n") } as const;
+    const c = { stream: "stdout", bytes: bytesOf("c") } as const;
+    const { runtime } = setup(undefined, (request, worker) => {
+      const { runId } = request;
+      worker.send({ kind: "output", runId, chunks: [a], counts: counts(2, 0) });
+      worker.send({ kind: "output", runId, chunks: [b, c], counts: counts(3, 2) });
+      worker.send({
+        kind: "ran",
+        runId,
+        result: { kind: "exited", exitCode: 0, counts: counts(3, 2) },
+      });
+    });
+    const batches: unknown[] = [];
+
+    const outcome = await runtime.run(hello, { onOutput: (batch) => batches.push(batch) });
+
+    expect(batches).toEqual([
+      { chunks: [a], counts: counts(2, 0) },
+      { chunks: [b, c], counts: counts(3, 2) },
+    ]);
+    expect(outcome).toMatchObject({ kind: "exited", output: [a, b, c], counts: counts(3, 2) });
+  });
+
+  it("keeps the output that arrived before a program was stopped", async () => {
+    const { runtime, runners } = setup(builds, (request, worker) => {
+      worker.send({ kind: "output", runId: request.runId, chunks: [hi], counts: afterHi });
+      // ...then the program runs for ever.
+    });
+    const stop = new AbortController();
+    const batches: unknown[] = [];
+
+    const outcome = runtime.run(hello, {
+      signal: stop.signal,
+      onOutput: (batch) => {
+        batches.push(batch);
+        stop.abort();
+      },
+    });
+
+    await expect(outcome).resolves.toEqual({
+      kind: "stopped",
+      during: "running",
+      diagnostics: "a warning\n",
+      output: [hi],
+      counts: afterHi,
+    });
+    expect(batches).toHaveLength(1);
+    expect(runners[0]?.terminated).toBe(true);
+  });
+
+  it("takes the final counts from the program's end, which includes writes past a limit", async () => {
+    const cut: StreamCounts = {
+      stdout: { written: 900, kept: 3 },
+      stderr: { written: 0, kept: 0 },
+    };
+    const { runtime } = setup(undefined, (request, worker) => {
+      const { runId } = request;
+      worker.send({ kind: "output", runId, chunks: [hi], counts: afterHi });
+      worker.send({ kind: "ran", runId, result: { kind: "exited", exitCode: 0, counts: cut } });
+    });
+
+    await expect(runtime.run(hello, { limits: { stdout: 3 } })).resolves.toMatchObject({
+      output: [hi],
+      counts: cut,
+    });
+  });
+
+  it("ignores output from an earlier run", async () => {
+    const { runtime } = setup(undefined, (request, worker) => {
+      const { runId } = request;
+      worker.send({ kind: "output", runId: runId - 1, chunks: [hi], counts: afterHi });
+      worker.send({
+        kind: "ran",
+        runId,
+        result: { kind: "exited", exitCode: 0, counts: NO_OUTPUT },
+      });
+    });
+
+    await expect(runtime.run(hello)).resolves.toMatchObject({ output: [], counts: NO_OUTPUT });
   });
 });

@@ -1,6 +1,21 @@
-import type { BundleProgress, OutputChunk, RunOutcome } from "@klisson/browser-runtime";
+import {
+  NO_OUTPUT,
+  type BundleProgress,
+  type OutputChunk,
+  type RunOutcome,
+} from "@klisson/browser-runtime";
 import { describe, expect, it } from "vitest";
-import { downloadProgress, outputSegments, progressText, statusText } from "./run-view";
+import {
+  cutNotices,
+  downloadProgress,
+  outputBlocks,
+  type OutputSegment,
+  outputSegments,
+  OutputText,
+  progressText,
+  sizeText,
+  statusText,
+} from "./run-view";
 
 const progress = (overrides: Partial<BundleProgress> = {}): BundleProgress => ({
   file: "llvm.core.wasm",
@@ -12,6 +27,7 @@ const progress = (overrides: Partial<BundleProgress> = {}): BundleProgress => ({
 });
 const done = (outcome: RunOutcome): string => statusText({ kind: "done", outcome });
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
+const nothing = { output: [], counts: NO_OUTPUT };
 
 describe("statusText", () => {
   it("says what each stage of a run is doing", () => {
@@ -46,18 +62,19 @@ describe("statusText", () => {
   });
 
   it("says how each kind of run ended", () => {
-    expect(done({ kind: "exited", exitCode: 0, diagnostics: "", output: [] })).toBe(
-      "Finished: exit code 0",
-    );
-    expect(done({ kind: "exited", exitCode: 3, diagnostics: "", output: [] })).toBe(
-      "Finished with exit code 3",
-    );
+    expect(
+      done({ kind: "exited", exitCode: 0, diagnostics: "", output: [], counts: NO_OUTPUT }),
+    ).toBe("Finished: exit code 0");
+    expect(
+      done({ kind: "exited", exitCode: 3, diagnostics: "", output: [], counts: NO_OUTPUT }),
+    ).toBe("Finished with exit code 3");
     expect(
       done({
         kind: "runtime-failure",
         message: "RuntimeError: unreachable",
         diagnostics: "",
         output: [],
+        counts: NO_OUTPUT,
       }),
     ).toBe("The program stopped with an error: RuntimeError: unreachable");
     expect(done({ kind: "build-failed", diagnostics: "main.c:1:1: error" })).toBe(
@@ -118,7 +135,7 @@ describe("statusText", () => {
     expect(done({ kind: "stopped", during: "compiling" })).toBe(
       "Stopped while compiling main.c. Press Run to start again.",
     );
-    expect(done({ kind: "stopped", during: "running", diagnostics: "" })).toBe(
+    expect(done({ kind: "stopped", during: "running", diagnostics: "", ...nothing })).toBe(
       "Stopped the program before it finished. Press Run to start again.",
     );
   });
@@ -170,5 +187,209 @@ describe("outputSegments", () => {
       { stream: "stderr", text: "!" },
       { stream: "stdout", text: "é�" },
     ]);
+  });
+});
+
+describe("outputSegments while the program runs", () => {
+  it("leaves out a character whose last bytes have not arrived yet, instead of marking it invalid", () => {
+    const text = bytes("aé");
+    const partial: OutputChunk[] = [{ stream: "stdout", bytes: text.subarray(0, 2) }];
+
+    expect(outputSegments(partial, false)).toEqual([{ stream: "stdout", text: "a" }]);
+    expect(outputSegments(partial)).toEqual([{ stream: "stdout", text: "a\uFFFD" }]);
+    expect(
+      outputSegments([...partial, { stream: "stdout", bytes: text.subarray(2) }], false),
+    ).toEqual([{ stream: "stdout", text: "aé" }]);
+  });
+});
+
+describe("standard input and cut streams (WEB-07)", () => {
+  it("says when the standard input is over its limit and what to do", () => {
+    expect(statusText({ kind: "input-too-large", bytes: 1_500_000, limit: 1_048_576 })).toBe(
+      "The standard input is 1.5 MB, more than the 1.0 MB limit. Shorten it and press Run again.",
+    );
+  });
+
+  it("gives sizes in bytes, kB or MB", () => {
+    expect([0, 1, 999, 1000, 12_345, 999_999, 1_048_576].map(sizeText)).toEqual([
+      "0 bytes",
+      "1 byte",
+      "999 bytes",
+      "1.0 kB",
+      "12.3 kB",
+      "1000.0 kB",
+      "1.0 MB",
+    ]);
+  });
+
+  it("says nothing when no stream was cut", () => {
+    expect(cutNotices(NO_OUTPUT)).toEqual([]);
+    expect(
+      cutNotices({ stdout: { written: 10, kept: 10 }, stderr: { written: 0, kept: 0 } }),
+    ).toEqual([]);
+  });
+
+  it("names each cut stream, with what was kept and what was not", () => {
+    expect(
+      cutNotices({
+        stdout: { written: 3_500_000, kept: 1_048_576 },
+        stderr: { written: 120, kept: 100 },
+      }),
+    ).toEqual([
+      "Standard output reached its limit: the first 1.0 MB are shown, the remaining 2.5 MB were not kept.",
+      "Standard error reached its limit: the first 100 bytes are shown, the remaining 20 bytes were not kept.",
+    ]);
+  });
+});
+
+describe("outputBlocks", () => {
+  const joined = (segments: readonly OutputSegment[]): string =>
+    segments.map((segment) => `${segment.stream}:${segment.text}`).join("|");
+  const textOf = (block: { segments: readonly OutputSegment[] }): string =>
+    block.segments.map((segment) => segment.text).join("");
+  /** Merges neighbouring segments of the same stream, as the page shows them. */
+  const merged = (segments: readonly OutputSegment[]): OutputSegment[] =>
+    segments.reduce<OutputSegment[]>((all, segment) => {
+      const last = all.at(-1);
+      if (last?.stream === segment.stream)
+        all[all.length - 1] = { ...last, text: last.text + segment.text };
+      else all.push(segment);
+      return all;
+    }, []);
+
+  it("keeps a short output in one block", () => {
+    const segments: OutputSegment[] = [
+      { stream: "stdout", text: "Name? " },
+      { stream: "stderr", text: "oops\n" },
+      { stream: "stdout", text: "done" },
+    ];
+    expect(outputBlocks(segments)).toEqual([{ segments }]);
+    expect(outputBlocks([])).toEqual([]);
+  });
+
+  it("ends each block after a whole line, with at most maxLines lines", () => {
+    const text = Array.from({ length: 10 }, (_, i) => `line ${String(i)}\n`).join("");
+    const blocks = outputBlocks([{ stream: "stdout", text }], 4096, 4);
+
+    expect(blocks.map(textOf)).toEqual([
+      "line 0\nline 1\nline 2\nline 3\n",
+      "line 4\nline 5\nline 6\nline 7\n",
+      "line 8\nline 9\n",
+    ]);
+  });
+
+  it("ends a block before a line that would make it longer than maxChars", () => {
+    const blocks = outputBlocks([{ stream: "stdout", text: "aaaa\nbbbb\ncccc\n" }], 12, 64);
+
+    expect(blocks.map(textOf)).toEqual(["aaaa\nbbbb\n", "cccc\n"]);
+  });
+
+  it("moves a line that does not fit, even one written in several pieces, to the next block", () => {
+    const segments: OutputSegment[] = [
+      { stream: "stdout", text: "x\nNumber? " },
+      { stream: "stderr", text: "warning" },
+      { stream: "stdout", text: "!\n" },
+    ];
+    const blocks = outputBlocks(segments, 18, 64);
+
+    expect(blocks.map((block) => joined(block.segments))).toEqual([
+      "stdout:x\n",
+      "stdout:Number? |stderr:warning|stdout:!\n",
+    ]);
+  });
+
+  it("cuts only a line longer than maxChars, and never inside a surrogate pair", () => {
+    expect(
+      outputBlocks([{ stream: "stdout", text: "ab\n0123456789\n" }], 4, 64).map(textOf),
+    ).toEqual(["ab\n", "0123", "4567", "89\n"]);
+    // "😀" is two UTF-16 code units: a cut after "x" would split it.
+    expect(outputBlocks([{ stream: "stdout", text: "xx😀yy" }], 3, 64).map(textOf)).toEqual([
+      "xx",
+      "😀y",
+      "y",
+    ]);
+  });
+
+  it("keeps stream changes inside a block and across blocks", () => {
+    const segments: OutputSegment[] = [
+      { stream: "stdout", text: "1\n2\n" },
+      { stream: "stderr", text: "e\n" },
+      { stream: "stdout", text: "3\n4\n" },
+    ];
+    const blocks = outputBlocks(segments, 4096, 2);
+
+    expect(blocks.map((block) => joined(block.segments))).toEqual([
+      "stdout:1\n2\n",
+      "stderr:e\n|stdout:3\n",
+      "stdout:4\n",
+    ]);
+  });
+
+  it("changes no text, whatever the sizes (generated outputs)", () => {
+    let seed = 7;
+    const random = (n: number): number => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed % n;
+    };
+    const alphabet = ["a", "b", "\n", "é", "😀", " "];
+    for (let round = 0; round < 200; round++) {
+      const segments: OutputSegment[] = Array.from({ length: 1 + random(6) }, () => ({
+        stream: random(2) === 0 ? "stdout" : "stderr",
+        text: Array.from({ length: 1 + random(40) }, () => alphabet[random(alphabet.length)]).join(
+          "",
+        ),
+      }));
+      const maxChars = 2 + random(12);
+      const maxLines = 1 + random(4);
+      const blocks = outputBlocks(segments, maxChars, maxLines);
+
+      expect(merged(blocks.flatMap((block) => block.segments))).toEqual(merged(segments));
+      for (const [index, block] of blocks.entries()) {
+        const text = textOf(block);
+        expect(text.length).toBeGreaterThan(0);
+        expect(text.length).toBeLessThanOrEqual(maxChars);
+        expect(text.split("\n").length - 1).toBeLessThanOrEqual(maxLines);
+        // A block that does not end a line is either the last or a full
+        // piece of a line longer than a block (one less to keep a pair whole).
+        if (index < blocks.length - 1 && !text.endsWith("\n")) {
+          expect(text.includes("\n")).toBe(false);
+          expect(text.length).toBeGreaterThanOrEqual(maxChars - 1);
+        }
+      }
+    }
+  });
+});
+
+describe("OutputText", () => {
+  it("gives the same segments a piece at a time as outputSegments gives at once", () => {
+    const e = bytes("é");
+    const chunks: OutputChunk[] = [
+      { stream: "stdout", bytes: bytes("a") },
+      { stream: "stdout", bytes: e.subarray(0, 1) },
+      { stream: "stderr", bytes: bytes("err\n") },
+      { stream: "stdout", bytes: e.subarray(1) },
+      { stream: "stdout", bytes: new Uint8Array([0xc3]) },
+    ];
+    const text = new OutputText();
+    const seen = chunks.map((chunk) => text.append([chunk]).segments());
+
+    expect(seen.at(1)).toEqual([{ stream: "stdout", text: "a" }]);
+    expect(seen.at(-1)).toEqual(outputSegments(chunks, false));
+    expect(text.end().segments()).toEqual(outputSegments(chunks));
+    expect(text.segments()).toEqual([
+      { stream: "stdout", text: "a" },
+      { stream: "stderr", text: "err\n" },
+      { stream: "stdout", text: "é\uFFFD" },
+    ]);
+  });
+
+  it("hands out snapshots that later output does not change", () => {
+    const text = new OutputText().append([{ stream: "stdout", bytes: bytes("a") }]);
+    const before = text.segments();
+
+    text.append([{ stream: "stdout", bytes: bytes("b") }]);
+
+    expect(before).toEqual([{ stream: "stdout", text: "a" }]);
+    expect(text.segments()).toEqual([{ stream: "stdout", text: "ab" }]);
   });
 });
