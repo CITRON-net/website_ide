@@ -1,6 +1,6 @@
 /**
  * What the page says about a run, in words (handbook, "Interface design":
- * show downloading, compiling, running and finished states in words). Kept
+ * show downloading, compiling, running, stopped and finished states in words). Kept
  * apart from React so it can be tested on its own.
  */
 import type { BundleProgress, OutputChunk, RunOutcome, RunStage } from "@klisson/browser-runtime";
@@ -54,8 +54,26 @@ function outcomeText(outcome: RunOutcome): string {
       return "Build failed: see the compiler messages";
     case "toolchain-failed":
       return toolchainFailureText(outcome);
+    case "stopped":
+      return stoppedText(outcome.during);
     case "failed":
       return `Something went wrong: ${outcome.message.replace(/\.$/, "")}. Press Run to try again.`;
+  }
+}
+
+/** What was stopped. The source is never touched, so the page only says how to go on. */
+function stoppedText(during: Extract<RunOutcome, { kind: "stopped" }>["during"]): string {
+  switch (during) {
+    case null:
+      return "Stopped. Press Run to start again.";
+    case "toolchain":
+      return "Stopped while loading the C compiler. Press Run to start again.";
+    case "starting":
+      return "Stopped while starting the C compiler. Press Run to start again.";
+    case "compiling":
+      return "Stopped while compiling main.c. Press Run to start again.";
+    case "running":
+      return "Stopped the program before it finished. Press Run to start again.";
   }
 }
 
