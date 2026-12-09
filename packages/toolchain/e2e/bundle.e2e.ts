@@ -251,7 +251,11 @@ test("a cancelled download keeps the draft, activates nothing, and resumes on Tr
   });
   const { requests } = await openCheck(page);
   await writeDraft(page);
-  await expect(page.locator("#progress")).toHaveAttribute("data-file", "sysroot-c.tar");
+  // The files before it are most of the bundle. Downloading and checking them
+  // can take longer than the default 5 s wait, as on a macOS CI runner.
+  await expect(page.locator("#progress")).toHaveAttribute("data-file", "sysroot-c.tar", {
+    timeout: 110_000,
+  });
   await expect(page.locator("#status")).toContainText("Downloading sysroot-c.tar");
 
   await page.getByRole("button", { name: "Cancel download" }).click();
