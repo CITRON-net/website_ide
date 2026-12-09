@@ -1,6 +1,6 @@
 // The page side of the runtime, with scripted workers in place of real ones.
 import type { BundleProgress } from "@klisson/toolchain";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BrowserRuntime, type RunStage, type WorkerLike } from "../src/client.ts";
 import type { BuildRequest, CompilerMessage, RunnerMessage, RunRequest } from "../src/protocol.ts";
 import type { RunResult } from "../src/run.ts";
@@ -90,7 +90,7 @@ describe("BrowserRuntime", () => {
     const { runtime, compilers, runners } = setup();
     const stages: RunStage[] = [];
 
-    const outcome = await runtime.run(hello, (stage) => stages.push(stage));
+    const outcome = await runtime.run(hello, { onStage: (stage) => stages.push(stage) });
 
     expect(outcome).toEqual({ ...exited, diagnostics: "a warning\n" });
     expect(stages).toEqual([
@@ -229,5 +229,209 @@ describe("BrowserRuntime", () => {
     runtime.dispose();
 
     expect(compilers[0]?.terminated).toBe(true);
+  });
+
+  it("removes a finished run's handlers from the kept compiler worker", async () => {
+    const { runtime, compilers, runners } = setup();
+
+    await runtime.run(hello, { onStage: () => undefined });
+
+    // The compiler worker no longer refers to the run or its callbacks.
+    expect(compilers[0]?.onmessage).toBeNull();
+    expect(compilers[0]?.onerror).toBeNull();
+    expect(runners[0]?.onmessage).toBeNull();
+  });
+});
+
+/** A compiler that reports `stage` for the run, then waits for ever. */
+const stalls =
+  (stage: CompilerMessage) =>
+  (request: BuildRequest, worker: ScriptedWorker): void => {
+    worker.send({ ...stage, runId: request.runId });
+  };
+const builds = (request: BuildRequest, worker: ScriptedWorker): void => {
+  worker.send({ kind: "built", runId: request.runId, diagnostics: "a warning\n", wasm });
+};
+/** A program that never ends: its runner never answers. */
+const neverEnds = (): void => undefined;
+
+/** Resolves once `stages` has received `stage`. */
+function reached(stages: RunStage[], stage: RunStage["stage"]): Promise<void> {
+  return vi.waitFor(() => {
+    expect(stages.map((entry) => entry.stage)).toContain(stage);
+  });
+}
+
+describe("BrowserRuntime: stopping a run", () => {
+  it("stops a toolchain download by ending the compiler worker; the next run starts a new one", async () => {
+    let attempts = 0;
+    const { runtime, compilers } = setup((request, worker) => {
+      attempts += 1;
+      if (attempts === 1) stalls({ kind: "progress", runId: 0, progress })(request, worker);
+      else builds(request, worker);
+    });
+    const stop = new AbortController();
+    const stages: RunStage[] = [];
+
+    const outcome = runtime.run(hello, { signal: stop.signal, onStage: (s) => stages.push(s) });
+    await reached(stages, "toolchain");
+    stop.abort();
+
+    await expect(outcome).resolves.toEqual({ kind: "stopped", during: "toolchain" });
+    expect(compilers[0]?.terminated).toBe(true);
+    expect(compilers[0]?.onmessage).toBeNull();
+    expect(runtime.busy).toBe(false);
+
+    await expect(runtime.run(hello)).resolves.toMatchObject({ kind: "exited" });
+    expect(compilers).toHaveLength(2);
+    expect(compilers[1]?.terminated).toBe(false);
+  });
+
+  it("stops a build while clang compiles by ending the compiler worker", async () => {
+    const { runtime, compilers, runners } = setup(
+      stalls({ kind: "stage", runId: 0, stage: "compiling" }),
+    );
+    const stop = new AbortController();
+    const stages: RunStage[] = [];
+
+    const outcome = runtime.run(hello, { signal: stop.signal, onStage: (s) => stages.push(s) });
+    await reached(stages, "compiling");
+    stop.abort();
+
+    await expect(outcome).resolves.toEqual({ kind: "stopped", during: "compiling" });
+    expect(compilers[0]?.terminated).toBe(true);
+    expect(runners).toHaveLength(0);
+  });
+
+  it("stops a program that never ends by ending its runner, and keeps the compiler", async () => {
+    const { runtime, compilers, runners } = setup(builds, neverEnds);
+    const stop = new AbortController();
+    const stages: RunStage[] = [];
+
+    const outcome = runtime.run(hello, { signal: stop.signal, onStage: (s) => stages.push(s) });
+    await reached(stages, "running");
+    await vi.waitFor(() => {
+      expect(runners[0]?.posted).toHaveLength(1);
+    });
+    expect(runners[0]?.terminated).toBe(false);
+    stop.abort();
+
+    // The build's warnings are kept; the compiler stays for the next run.
+    await expect(outcome).resolves.toEqual({
+      kind: "stopped",
+      during: "running",
+      diagnostics: "a warning\n",
+    });
+    expect(runners[0]?.terminated).toBe(true);
+    expect(runners[0]?.onmessage).toBeNull();
+    expect(compilers[0]?.terminated).toBe(false);
+    expect(runtime.busy).toBe(false);
+  });
+
+  it("resolves at once when stopped, without waiting for the worker", async () => {
+    const { runtime } = setup(builds, neverEnds);
+    const stop = new AbortController();
+
+    const outcome = runtime.run(hello, {
+      signal: stop.signal,
+      onStage: (stage) => {
+        if (stage.stage === "running")
+          queueMicrotask(() => {
+            stop.abort();
+          });
+      },
+    });
+
+    await expect(outcome).resolves.toMatchObject({ kind: "stopped", during: "running" });
+  });
+
+  it("starts no worker when the signal is already aborted", async () => {
+    const { runtime, compilers, runners } = setup();
+
+    const outcome = await runtime.run(hello, { signal: AbortSignal.abort() });
+
+    expect(outcome).toEqual({ kind: "stopped", during: null });
+    expect(compilers).toHaveLength(0);
+    expect(runners).toHaveLength(0);
+    expect(runtime.busy).toBe(false);
+  });
+
+  it("starts no runner when the run is stopped as the build ends", async () => {
+    const { runtime, compilers, runners } = setup();
+    const stop = new AbortController();
+
+    const outcome = await runtime.run(hello, {
+      signal: stop.signal,
+      onStage: (stage) => {
+        // Stopped by the "running" report itself, before the runner exists.
+        if (stage.stage === "running") stop.abort();
+      },
+    });
+
+    expect(outcome).toEqual({ kind: "stopped", during: "running", diagnostics: "a warning\n" });
+    expect(runners).toHaveLength(0);
+    expect(compilers[0]?.terminated).toBe(false);
+  });
+
+  it("ignores a message the stopped worker sends afterwards", async () => {
+    const { runtime, runners } = setup(builds, neverEnds);
+    const stop = new AbortController();
+    const stages: RunStage[] = [];
+
+    const outcome = runtime.run(hello, { signal: stop.signal, onStage: (s) => stages.push(s) });
+    await reached(stages, "running");
+    stop.abort();
+    await expect(outcome).resolves.toMatchObject({ kind: "stopped" });
+
+    // A terminated worker sends nothing, but nothing would listen if it did.
+    const runner = runners[0];
+    expect(runner?.onmessage).toBeNull();
+    expect(() => {
+      runner?.send({ kind: "ran", runId: 1, result: exited });
+    }).not.toThrow();
+  });
+
+  it("does nothing when the signal is aborted after the run ended", async () => {
+    const { runtime, compilers } = setup();
+    const stop = new AbortController();
+
+    await runtime.run(hello, { signal: stop.signal });
+    stop.abort();
+
+    expect(compilers[0]?.terminated).toBe(false);
+    await expect(runtime.run(hello)).resolves.toMatchObject({ kind: "exited" });
+    expect(compilers).toHaveLength(1);
+  });
+
+  it("lets a new run start as soon as the stopped one has resolved", async () => {
+    let attempts = 0;
+    const { runtime, runners } = setup(builds, (request, worker) => {
+      attempts += 1;
+      if (attempts > 1) worker.send({ kind: "ran", runId: request.runId, result: exited });
+    });
+    const stop = new AbortController();
+    const stages: RunStage[] = [];
+
+    const first = runtime.run(hello, { signal: stop.signal, onStage: (s) => stages.push(s) });
+    await reached(stages, "running");
+    stop.abort();
+    await first;
+
+    await expect(runtime.run(hello)).resolves.toMatchObject({ kind: "exited" });
+    expect(runners.map((runner) => runner.terminated)).toEqual([true, true]);
+  });
+
+  it("stops the current run on dispose and ends both workers", async () => {
+    const { runtime, compilers, runners } = setup(builds, neverEnds);
+    const stages: RunStage[] = [];
+
+    const outcome = runtime.run(hello, { onStage: (s) => stages.push(s) });
+    await reached(stages, "running");
+    runtime.dispose();
+
+    await expect(outcome).resolves.toMatchObject({ kind: "stopped", during: "running" });
+    expect(runners[0]?.terminated).toBe(true);
+    expect(compilers[0]?.terminated).toBe(true);
+    expect(runtime.busy).toBe(false);
   });
 });

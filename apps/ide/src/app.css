@@ -63,6 +63,11 @@ button[aria-disabled="true"] {
   opacity: 0.6;
 }
 
+/* Stop is unavailable because nothing is running, not because of work in progress. */
+.stop[aria-disabled="true"] {
+  cursor: default;
+}
+
 .status {
   font-weight: 600;
   margin: 0.5rem 0;

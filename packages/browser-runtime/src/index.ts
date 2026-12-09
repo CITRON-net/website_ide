@@ -1,8 +1,10 @@
 export {
   BrowserRuntime,
   type BrowserRuntimeOptions,
+  type RunOptions,
   type RunOutcome,
   type RunStage,
+  type RunStageName,
   type WorkerLike,
 } from "./client.ts";
 export {

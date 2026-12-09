@@ -14,17 +14,23 @@ const toolchainUrl = (): string =>
   new URL(`${import.meta.env.BASE_URL}toolchain/`, window.location.href).href;
 
 /**
- * One C17 file, a Run button and what the run gave (WEB-05). A plain text
- * area stands in for the editor (IDE-04, IDE-20), and the output view is
- * minimal (IDE-10).
+ * One C17 file, Run and Stop buttons and what the run gave (WEB-05, WEB-06).
+ * A plain text area stands in for the editor (IDE-04, IDE-20), and the output
+ * view is minimal (IDE-10).
+ *
+ * Compiling and running happen in workers, so the editor stays usable during
+ * a run. Stop ends the run's busy worker at once.
  */
 export function Workspace() {
   const [source, setSource] = useState(STARTER_SOURCE);
   const [view, setView] = useState<RunView>({ kind: "idle" });
   const runtime = useRef<BrowserRuntime | null>(null);
+  /** Stops the current run; null when there is none. */
+  const stopRun = useRef<AbortController | null>(null);
 
   useEffect(
     () => () => {
+      // Leaving the page ends the run and the compiler worker.
       runtime.current?.dispose();
       runtime.current = null;
     },
@@ -38,10 +44,18 @@ export function Workspace() {
     runtime.current ??= new BrowserRuntime({ bundleBaseUrl: toolchainUrl() });
     // The run gets its own copy: edits made while it runs do not change it.
     const snapshot = new TextEncoder().encode(source);
+    const stop = new AbortController();
+    stopRun.current = stop;
     setView({ kind: "running", stage: null });
     runtime.current
-      .run(snapshot, (stage) => {
-        setView({ kind: "running", stage });
+      .run(snapshot, {
+        signal: stop.signal,
+        onStage: (stage) => {
+          setView({ kind: "running", stage });
+        },
+      })
+      .finally(() => {
+        if (stopRun.current === stop) stopRun.current = null;
       })
       .then(
         (outcome) => {
@@ -51,6 +65,10 @@ export function Workspace() {
           setView({ kind: "done", outcome: { kind: "failed", message: String(error) } });
         },
       );
+  };
+
+  const stop = (): void => {
+    stopRun.current?.abort();
   };
 
   const outcome = view.kind === "done" ? view.outcome : null;
@@ -82,6 +100,9 @@ export function Workspace() {
         {/* aria-disabled rather than disabled, so keyboard focus stays on the button. */}
         <button type="button" onClick={run} aria-disabled={running}>
           Run
+        </button>
+        <button type="button" className="stop" onClick={stop} aria-disabled={!running}>
+          Stop
         </button>
         <span className="profile">C17, runs in this browser</span>
       </div>

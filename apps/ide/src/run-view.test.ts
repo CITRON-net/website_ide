@@ -106,6 +106,22 @@ describe("statusText", () => {
       );
     }
   });
+
+  it("says at which stage a run was stopped, and that Run starts again", () => {
+    expect(done({ kind: "stopped", during: null })).toBe("Stopped. Press Run to start again.");
+    expect(done({ kind: "stopped", during: "toolchain" })).toBe(
+      "Stopped while loading the C compiler. Press Run to start again.",
+    );
+    expect(done({ kind: "stopped", during: "starting" })).toBe(
+      "Stopped while starting the C compiler. Press Run to start again.",
+    );
+    expect(done({ kind: "stopped", during: "compiling" })).toBe(
+      "Stopped while compiling main.c. Press Run to start again.",
+    );
+    expect(done({ kind: "stopped", during: "running", diagnostics: "" })).toBe(
+      "Stopped the program before it finished. Press Run to start again.",
+    );
+  });
 });
 
 describe("download progress", () => {
