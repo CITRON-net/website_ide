@@ -16,6 +16,10 @@
  * 9. The overlay's header text uses no identifier a program may define as a macro.
  * 10. Those headers can be included in any order and more than once, with every
  *    other standard header.
+ * 11. A unit that replaces C library functions (unit.json "replaces") redirects
+ *    each of them in C23 and later, and never before; the archive defines every
+ *    replacement; and each of its same-*.c programs prints the same output with
+ *    and without the overlay.
  *
  * `pnpm check --markdown` also prints the inventory as a Markdown table.
  * Exits with status 1 on any failure.
@@ -186,6 +190,74 @@ for (const problem of order.problems) fail(problem);
 console.error(
   `Include order: checked with every other standard header except ${order.skipped.join(", ")}.`,
 );
+
+// 11. Replaced functions: redirected in C23 and later only, defined by the
+// archive, and unchanged for the uses C23 did not change.
+for (const unit of units.filter((candidate) => candidate.replaces.length > 0)) {
+  const includes = [...unit.extends.keys()].map((header) => `#include <${header}>\n`).join("");
+  const keep = unit.replaces
+    .map(
+      (name, index) => `static __typeof__(&${name}) volatile keep_${String(index)} = &${name};\n`,
+    )
+    .join("");
+  const uses = `${includes}${keep}int main(void) {${unit.replaces
+    .map((_, index) => ` (void)keep_${String(index)};`)
+    .join("")} return 0; }\n`;
+  const assembly = async (standard: string): Promise<string | null> => {
+    const result = await clang(
+      [
+        ...TARGET_FLAGS,
+        `-std=${standard}`,
+        "-S",
+        ...overlay.manifest.compileFlags,
+        "main.c",
+        "-o",
+        "main.s",
+      ],
+      { ...overlay.tree, "main.c": uses },
+    );
+    const text = result.files["main.s"];
+    return result.ok && text instanceof Uint8Array ? Buffer.from(text).toString("utf8") : null;
+  };
+  for (const standard of STANDARDS) {
+    const text = await assembly(standard);
+    for (const name of unit.replaces) {
+      if (
+        text === null ||
+        !text.includes(`__klisson_c23_${name}`) ||
+        new RegExp(`\\.functype\\s+${name}\\s`).test(text)
+      )
+        fail(`units/${unit.id}: ${name} is not redirected to __klisson_c23_${name} in ${standard}`);
+    }
+  }
+  const older = await assembly("c17");
+  if (older === null || older.includes("__klisson_c23_"))
+    fail(`units/${unit.id}: the replacements must not be used before C23`);
+  const linked = await buildProgram(uses, { standard: "c23", overlay, flags: STRICT });
+  if (linked.wasm === null)
+    fail(`units/${unit.id}: the archive lacks a replacement:\n${linked.output}`);
+  for (const [name, source] of unit.sameTests) {
+    const outputs: string[] = [];
+    for (const withOverlay of [false, true]) {
+      const build = await buildProgram(source, {
+        standard: "c23",
+        ...(withOverlay ? { overlay } : {}),
+        flags: STRICT,
+        linkFlags: unit.testLinkFlags ?? [],
+      });
+      const run = build.wasm === null ? null : await runProgram(build.wasm);
+      if (run === null || run.exitCode !== 0) {
+        fail(
+          `units/${unit.id}/${name} does not build and run cleanly:\n${build.output}${run?.stderr ?? ""}`,
+        );
+        break;
+      }
+      outputs.push(run.stdout);
+    }
+    if (outputs.length === 2 && outputs[0] !== outputs[1])
+      fail(`units/${unit.id}/${name} prints differently with the overlay`);
+  }
+}
 
 // Report.
 const counts = (status: Status, key: "upstream" | "overlay"): number =>

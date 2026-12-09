@@ -80,10 +80,15 @@ try {
       continue;
     }
     // Same environment as the WebAssembly run: no arguments, UTC time zone.
-    const native = spawnSync(binary, [], { encoding: "utf8", env: { TZ: "UTC" } });
+    // A large buffer: some units compare thousands of lines (Node's default is 1 MiB).
+    const native = spawnSync(binary, [], {
+      encoding: "utf8",
+      env: { TZ: "UTC" },
+      maxBuffer: 64 * 1024 * 1024,
+    });
     if (native.status !== 0) {
       fail(
-        `units/${unit.id}/crosscheck.c fails natively (exit ${String(native.status)}):\n${native.stderr}`,
+        `units/${unit.id}/crosscheck.c fails natively (exit ${String(native.status)}${native.error ? `, ${native.error.message}` : ""}):\n${native.stderr}`,
       );
       continue;
     }

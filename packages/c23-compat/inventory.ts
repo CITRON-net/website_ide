@@ -367,6 +367,19 @@ export const INVENTORY: readonly InventoryItem[] = [
     plan: "REL-01b",
   },
   {
+    id: "scanf %wN and %wfN",
+    header: "stdio.h",
+    clause: "7.23",
+    probe: {
+      kind: "output",
+      includes: ["stdint.h"],
+      code: 'int32_t a = 0; uint64_t b = 0; int_fast16_t c = 0; (void)sscanf("-5 7 9", "%w32d %w64u %wf16d", &a, &b, &c); printf("%d %llu %d", (int)a, (unsigned long long)b, (int)c);',
+      expect: "-5 7 9",
+    },
+    upstream: "missing",
+    plan: "REL-01b",
+  },
+  {
     id: "_PRINTF_NAN_LEN_MAX",
     header: "stdio.h",
     clause: "7.23",
@@ -374,16 +387,28 @@ export const INVENTORY: readonly InventoryItem[] = [
     upstream: "missing",
     plan: "REL-01b",
   },
-  versionMacro("stdio.h", "7.23", "missing", "REL-01b"),
+  versionMacro("stdio.h", "7.23", "missing", "REL-01d"),
 
   // <inttypes.h>
   {
-    id: "PRIb and SCNb macros",
+    id: "PRIb and PRIB macros",
     header: "inttypes.h",
     clause: "7.8",
     probe: {
       kind: "macros",
-      names: ["PRIb8", "PRIb32", "PRIb64", "PRIbMAX", "PRIbPTR", "SCNb8", "SCNb32", "SCNbMAX"],
+      names: ["PRIb8", "PRIb32", "PRIb64", "PRIbMAX", "PRIbPTR", "PRIB8", "PRIBFAST16", "PRIBMAX"],
+    },
+    upstream: "missing",
+    plan: "REL-01b",
+    note: "PRIB is optional in C23, defined only where printf has %B.",
+  },
+  {
+    id: "SCNb macros",
+    header: "inttypes.h",
+    clause: "7.8",
+    probe: {
+      kind: "macros",
+      names: ["SCNb8", "SCNb16", "SCNb32", "SCNb64", "SCNbFAST16", "SCNbMAX", "SCNbPTR"],
     },
     upstream: "missing",
     plan: "REL-01b",
@@ -495,6 +520,19 @@ export const INVENTORY: readonly InventoryItem[] = [
       includes: ["stdio.h"],
       code: 'wchar_t text[16]; (void)swprintf(text, 16, L"%b", 5u); printf("%ls", text);',
       expect: "101",
+    },
+    upstream: "missing",
+    plan: "REL-01b",
+  },
+  {
+    id: "wscanf %b",
+    header: "wchar.h",
+    clause: "7.31",
+    probe: {
+      kind: "output",
+      includes: ["stdio.h"],
+      code: 'unsigned u = 0; (void)swscanf(L"101", L"%b", &u); printf("%u", u);',
+      expect: "5",
     },
     upstream: "missing",
     plan: "REL-01b",

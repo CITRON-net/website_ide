@@ -44,19 +44,21 @@ Toolchain: @yowasp/clang 21.1.4-3 (clang version 21.1.4 (https://github.com/YoWA
 | `<stdlib.h>` | strfromf | missing | provided | [strfrom](units/strfrom) |  |
 | `<stdlib.h>` | strfroml | missing | provided | [strfrom](units/strfrom) |  |
 | `<stdlib.h>` | call\_once, once\_flag, ONCE\_FLAG\_INIT in \<stdlib.h\> | missing | provided | [call_once](units/call_once) |  |
-| `<stdlib.h>` | strtol family reads 0b | missing | missing |  | REL-01b |
+| `<stdlib.h>` | strtol family reads 0b | missing | provided | [strtol-binary](units/strtol-binary) | REL-01b |
 | `<stdlib.h>` | bsearch keeps const | missing | missing |  | REL-01d |
 | `<stdlib.h>` | \_\_STDC\_VERSION\_STDLIB\_H\_\_ | missing | missing |  | REL-01d |
-| `<stdio.h>` | printf %b | missing | missing |  | REL-01b |
-| `<stdio.h>` | printf %B | missing | missing |  | REL-01b |
-| `<stdio.h>` | printf %wN | missing | missing |  | REL-01b |
-| `<stdio.h>` | printf %wfN | missing | missing |  | REL-01b |
-| `<stdio.h>` | scanf %b | missing | missing |  | REL-01b |
-| `<stdio.h>` | scanf %i reads 0b | missing | missing |  | REL-01b |
-| `<stdio.h>` | \_PRINTF\_NAN\_LEN\_MAX | missing | missing |  | REL-01b |
-| `<stdio.h>` | \_\_STDC\_VERSION\_STDIO\_H\_\_ | missing | missing |  | REL-01b |
-| `<inttypes.h>` | PRIb and SCNb macros | missing | missing |  | REL-01b |
-| `<inttypes.h>` | strtoimax and strtoumax read 0b | missing | missing |  | REL-01b |
+| `<stdio.h>` | printf %b | missing | provided | [printf-c23](units/printf-c23) | REL-01b |
+| `<stdio.h>` | printf %B | missing | provided | [printf-c23](units/printf-c23) | REL-01b |
+| `<stdio.h>` | printf %wN | missing | provided | [printf-c23](units/printf-c23) | REL-01b |
+| `<stdio.h>` | printf %wfN | missing | provided | [printf-c23](units/printf-c23) | REL-01b |
+| `<stdio.h>` | scanf %b | missing | provided | [scanf-c23](units/scanf-c23) | REL-01b |
+| `<stdio.h>` | scanf %i reads 0b | missing | provided | [scanf-c23](units/scanf-c23) | REL-01b |
+| `<stdio.h>` | scanf %wN and %wfN | missing | provided | [scanf-c23](units/scanf-c23) | REL-01b |
+| `<stdio.h>` | \_PRINTF\_NAN\_LEN\_MAX | missing | provided | [printf-c23](units/printf-c23) | REL-01b |
+| `<stdio.h>` | \_\_STDC\_VERSION\_STDIO\_H\_\_ | missing | missing |  | REL-01d |
+| `<inttypes.h>` | PRIb and PRIB macros | missing | provided | [inttypes-binary](units/inttypes-binary) | REL-01b |
+| `<inttypes.h>` | SCNb macros | missing | provided | [inttypes-binary](units/inttypes-binary) | REL-01b |
+| `<inttypes.h>` | strtoimax and strtoumax read 0b | missing | provided | [strtol-binary](units/strtol-binary) | REL-01b |
 | `<time.h>` | gmtime\_r | hidden | provided | [time-posix-names](units/time-posix-names) |  |
 | `<time.h>` | localtime\_r | hidden | provided | [time-posix-names](units/time-posix-names) |  |
 | `<time.h>` | timegm | hidden | provided | [time-posix-names](units/time-posix-names) |  |
@@ -67,8 +69,9 @@ Toolchain: @yowasp/clang 21.1.4-3 (clang version 21.1.4 (https://github.com/YoWA
 | `<uchar.h>` | char8\_t | missing | missing |  | REL-01d |
 | `<uchar.h>` | mbrtoc8, c8rtomb | missing | missing |  | REL-01d |
 | `<uchar.h>` | \_\_STDC\_VERSION\_UCHAR\_H\_\_ | missing | missing |  | REL-01d |
-| `<wchar.h>` | wcstol family reads 0b | missing | missing |  | REL-01b |
-| `<wchar.h>` | wprintf %b | missing | missing |  | REL-01b |
+| `<wchar.h>` | wcstol family reads 0b | missing | provided | [strtol-binary](units/strtol-binary) | REL-01b |
+| `<wchar.h>` | wprintf %b | missing | provided | [printf-c23](units/printf-c23) | REL-01b |
+| `<wchar.h>` | wscanf %b | missing | provided | [scanf-c23](units/scanf-c23) | REL-01b |
 | `<wchar.h>` | wcschr keeps const | missing | missing |  | REL-01d |
 | `<wchar.h>` | wcspbrk keeps const | missing | missing |  | REL-01d |
 | `<wchar.h>` | wcsrchr keeps const | missing | missing |  | REL-01d |

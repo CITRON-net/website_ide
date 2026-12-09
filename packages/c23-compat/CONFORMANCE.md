@@ -2,7 +2,7 @@
 
 How each unit is checked against ISO/IEC 9899:2024 (C23), what the checks found, and what they cannot prove. The goal is that a learner's C23 program behaves exactly as the standard says, whether a function comes from this module or, later, from the C library.
 
-**Last full run:** 2026-12-07, `@yowasp/clang` 21.1.4-3 (wasi-libc `93bd1f60`), native reference Clang 18.1.3 with glibc 2.39 (the GitHub `ubuntu-24.04` runner). `pnpm check` and `pnpm crosscheck` both pass; [fault injection](#fault-injection) caught 13 of 14 planted faults, and the one it missed is a difference that no C program can observe.
+**Last full run:** 2026-12-09, `@yowasp/clang` 21.1.4-3 (wasi-libc `93bd1f60`), native reference Clang 18.1.3 with glibc 2.39 (Ubuntu 24.04, as on the GitHub `ubuntu-24.04` runner). `pnpm check` and `pnpm crosscheck` both pass. [Fault injection](#fault-injection) caught 13 of 14 planted faults in the REL-01a units (the one it missed is a difference that no C program can observe) and all 11 in the REL-01b units, after one test was added for a fault the first run missed.
 
 ## The checks
 
@@ -19,6 +19,7 @@ Every check runs in CI on each pull request. "Strict" means `-std=c23` and `-std
 | G   | Rejected calls     | Calls C23 does not allow, such as `stdc_leading_zeros(true)`, fail to compile with a clear message instead of giving a wrong answer.                                                                            | `fail-*.c`, check step 5                   |
 | H   | Optimizer          | `memset_explicit` is still called at `-O2` when the buffer is never read again. A plain `memset` in the same function is removed (verified as a control).                                                       | `asm-*.c`, check step 5                    |
 | I   | No side effects    | C17 programs and C23 programs that use none of it build to the same bytes with and without the overlay; the overlay builds reproducibly.                                                                        | check steps 2, 6, 7                        |
+| J   | Replacements       | A replaced function is redirected in C23 and C2y and never in C17, the archive defines it, and programs that use only what C17 had print the same with and without it.                                          | `replaces`, `same-*.c`, check step 11      |
 
 ## Unit by unit
 
@@ -83,6 +84,31 @@ Clause numbers follow ISO/IEC 9899:2024 (N3220 numbering). The letters refer to 
 
 - All 33 macros exist, are integer constant expressions usable in `#if`, equal the width of their type (checked against `sizeof` and the type's maximum) and meet the 7.22.3 minimums. B. Exact-width and minimum-width values equal glibc's, and the others keep the same relation to their types. C.
 
+### strtol-binary — `0b` in the `strtol` and `wcstol` families (7.24.1.7, 7.8.2.3, 7.31.4.1.2)
+
+- Replaces the 12 functions (J); exact types, `restrict` included (A). Only a subject sequence with a `0b` or `0B` prefix, in base 0 or 2, is read here; every other input goes to the C library unchanged (J: classic inputs in bases 0, 2, 8, 10, 16 and 36 through all 12 functions).
+- Values, end pointer and `errno` at every limit of each type: the most negative value, the largest, one past each (`ERANGE`), a lone prefix (`"0b"` reads the 0 and stops at `b`), signs, leading white space, a null end pointer, and `errno` left alone on success. Narrow and wide functions agree. B.
+- Identical to glibc on the cases of `test.c` and 10 000 random inputs made of signs, spaces, `0`, `1`, `b`, `B`, `x` and `2`, printed relative to each type's limits so that 32-bit and 64-bit `long` compare. C. glibc sets no `errno` where musl sets `EINVAL` for an input with no number, which C23 leaves to the implementation; the cross-check ignores that one difference.
+
+### printf-c23 — `%b`, `%B`, `%wN`, `%wfN` in `printf` and `wprintf` (7.23.6.1, 7.31.2.1)
+
+- Replaces the 14 functions (J); exact types (A). `_PRINTF_NAN_LEN_MAX` is 4, the length of `-nan`, the longest NaN this C library prints, and usable in `#if` (B).
+- `%wN` and `%wfN` print exactly what the C library prints with `hh`, `h`, no modifier or `ll` for the same type: 552 960 formats (every flag combination, several widths and precisions, edge values, `*` and numbered arguments), `%wNn` stores in exactly its type. B.
+- `%b` and `%B` agree with a digit-by-digit reference under 19 200 formats, `#` gives `0b`/`0B` for non-zero values only, and a precision turns the `0` flag off. B. Identical to glibc on every flag, width and precision combination for each conversion and edge value, through `snprintf` and `swprintf` (180 lines, each a digest of 1 120 formats). C.
+- Every function: streams, `snprintf` truncated at every size, `swprintf` at every size around the length (−1 unless the output and its null fit), the `v` forms, conversions the C library formats mixed in, and invalid formats (`EINVAL`, nothing written). B.
+
+### scanf-c23 — `%b`, `0b` for `%i`, `%wN`, `%wfN` in `scanf` and `wscanf` (7.23.6.2, 7.31.2.2)
+
+- Replaces the 12 functions (J); exact types (A).
+- `%wN` and `%wfN` with `d i o u x X` read exactly what the C library reads with the classic modifier on 46 inputs, with and without a field width, suppressed or not: same result, same stored bytes (between guard bytes), same `%n` count. 6 552 conversions. B.
+- `%b` and `%i` read `0b` and `0B`, a prefix with no digit is a matching failure (as musl's `0x`), and the next conversion starts where the C23 one stopped, on strings and on streams. B. Identical to glibc on 3 000 random inputs of up to 19 conversions each through `sscanf` and `swscanf` (35 189 conversions); values outside a type's range are undefined in C23 and differ between the libraries, so they are only counted. C.
+- Return values: `EOF` for an input failure before the first assignment, the count after a matching failure; `'*'`, numbered arguments, scansets longer than the engine's buffer and POSIX's `m` are passed to the C library. B.
+
+### inttypes-binary — `PRIb`, `PRIB`, `SCNb` in `<inttypes.h>` (7.8.1)
+
+- All 42 macros exist (D), and `-Wformat` accepts each one with exactly its type (B: the test builds with `-Werror`). Each `SCNb` macro writes exactly the bytes of its type, and the largest value of each type survives a round trip through `PRIb`, `PRIB` and `SCNb`. B. Same printing and reading as glibc for a value of each type's minimum width. C.
+- `PRIB` is optional in C23; it is defined because `printf` supports `%B`.
+
 ## Fault injection
 
 To check that the checks catch real mistakes, each fault below was planted in a clean tree, the relevant checks were run, and the file was restored (2026-12-07).
@@ -104,6 +130,24 @@ To check that the checks catch real mistakes, each fault below was planted in a 
 | `call_once` runs the function on every call                          | B, C                                   |
 | `memccpy` declared without `restrict`                                | **not caught**, see below              |
 
+The REL-01b units, planted the same way on 2026-12-09 (B and C are each unit's `test.c` and `crosscheck.c`):
+
+| Fault planted                                                              | Caught by                                           |
+| -------------------------------------------------------------------------- | --------------------------------------------------- |
+| `strtol` family ignores the `0B` prefix                                    | B, C (1 486 of 10 046 lines)                        |
+| `strtol` reports the most negative binary value as overflow                | B, C                                                |
+| `%#B` prints `0b`                                                          | B (4 320 failures), C                               |
+| a precision no longer turns the `0` flag off                               | B (42 792 failures), C                              |
+| `swprintf` succeeds when the output fills the buffer with no room for null | B, after a test was added (the first run missed it) |
+| `snprintf` not redirected (asm label removed)                              | J (`pnpm test`), B, C                               |
+| `%i` no longer reads `0b`                                                  | B, C (1 107 of 3 000 lines)                         |
+| `%w16d` stores 4 bytes                                                     | B (890 failures), C                                 |
+| `"0b"` with no digit read as 0 by `%b`                                     | B, C                                                |
+| `SCNb16` is `"b"`                                                          | B, C (`-Wformat` error)                             |
+| `PRIB64` lacks the 64-bit modifier                                         | B, C (`-Wformat` error)                             |
+
+A twelfth fault, `vswprintf` returning the count after a failed write, turned out to change nothing: the formatting engine already returns −1 for a failed write.
+
 ## What the checks cannot prove
 
 - **`restrict` and other parameter qualifiers.** C ignores them when comparing function types (6.7.6.3), so check A cannot see them, and no program can tell the difference. They were reviewed by hand against the C23 synopses on 2026-12-07 (Clang's view of every declaration: `memccpy`, `strfromd/f/l`, `gmtime_r` and `localtime_r` have them where C23 does). Repeat this review when a declaration changes.
@@ -112,6 +156,8 @@ To check that the checks catch real mistakes, each fault below was planted in a 
 - **Three units have no second library.** glibc 2.39 lacks `memset_explicit`, `free_sized` and `memalignment`; each `unit.json` says so in `crossCheckSkipped`. Add a `crosscheck.c` when the CI runner's C library gains them.
 - **Single thread.** `call_once` assumes the single-threaded `wasm32-wasip1` target.
 - **Exact standard wording.** The ISO text itself was not available here. Clause numbers come from the N3220 draft's contents; behaviour from the C23 proposals (N3022 for `<stdbit.h>`, N2840 for `call_once`), glibc's manual and FreeBSD's manual pages, which agree with each other.
+- **Clang's format checking.** Clang 21 does not know `%wN` and `%wfN`, so `-Wformat` cannot check them; the tests switch it off around those lines, and B checks the stored and printed types instead. See the README's known limits.
+- **Values out of range in `scanf`.** C23 leaves them undefined. This module does what musl does (the largest value, `ERANGE`); glibc differs, so the cross-check skips them.
 - **Browsers.** The checks run the programs in Node.js through the IDE's WASI host. A run in each supported browser comes with the runtime (WEB-05).
 
 ## Keeping it true

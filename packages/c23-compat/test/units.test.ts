@@ -17,12 +17,15 @@ const fakeUnit = (id: string, parts: Partial<Unit>): Unit => ({
   reference: "test",
   provides: ["test"],
   identifiers: ["test"],
+  replaces: [],
   headers: new Map(),
   extends: new Map(),
   sources: new Map(),
+  privateHeaders: new Map(),
   test: { source: "", expected: "" },
   failTests: new Map(),
   asmTests: new Map(),
+  sameTests: new Map(),
   crossCheck: null,
   ...parts,
 });
@@ -70,6 +73,8 @@ describe("units", () => {
         ...unit.headers.values(),
         ...unit.extends.values(),
         ...unit.sources.values(),
+        ...unit.privateHeaders.values(),
+        ...unit.sameTests.values(),
         unit.test.source,
         ...[...unit.failTests.values()].map((test) => test.source),
         ...[...unit.asmTests.values()].map((test) => test.source),
@@ -85,6 +90,21 @@ describe("units", () => {
       expect(unit.crossCheck !== null || (unit.crossCheckSkipped ?? "").length > 0, unit.id).toBe(
         true,
       );
+    }
+  });
+
+  it("redirect every function they replace, under its __klisson_c23_ name, in a header they extend", () => {
+    for (const unit of units) {
+      const headers = [...unit.extends.values()].join("\n");
+      for (const name of unit.replaces) {
+        expect(headers, `${unit.id}: ${name}`).toMatch(
+          new RegExp(`\\b${name}\\([^;]*\\)\\s*__asm__\\("__klisson_c23_${name}"\\)`),
+        );
+      }
+      // Every redirection in the headers is listed, so the checks cover it.
+      for (const match of headers.matchAll(/__asm__\("__klisson_c23_(\w+)"\)/g)) {
+        expect(unit.replaces, unit.id).toContain(match[1]);
+      }
     }
   });
 
