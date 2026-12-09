@@ -20,6 +20,14 @@ describe("App", () => {
     );
   });
 
+  it("has an empty standard input box with a label and a hint", () => {
+    expect(html).toContain('<label for="stdin">Standard input</label>');
+    expect(html).toMatch(
+      /<textarea id="stdin" dir="ltr" aria-describedby="stdin-hint"[^>]*><\/textarea>/,
+    );
+    expect(html).toContain('<p id="stdin-hint" class="hint">Given to the program when it starts');
+  });
+
   it("keeps compiler messages apart from the program's output", () => {
     expect(html).toContain('<h2 id="diagnostics-title">Compiler messages</h2>');
     expect(html).toContain('<h2 id="output-title">Program output</h2>');

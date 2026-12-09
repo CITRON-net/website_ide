@@ -22,6 +22,7 @@ import {
   FIRST_RUN,
   folder,
   LATER_RUN,
+  longestPause,
   openIde,
   output,
   type PageWorker,
@@ -30,6 +31,7 @@ import {
   status,
   statusLog,
   text,
+  watchMainThread,
 } from "./ide.ts";
 
 const HELLO = new TextDecoder().decode(fixture("c17-hello").source);
@@ -76,33 +78,6 @@ const MAX_KEY_MS = 1_000;
 const STOPPED_RUNNING = "Stopped the program before it finished. Press Run to start again.";
 const STOPPED_COMPILING = "Stopped while compiling main.c. Press Run to start again.";
 const STOPPED_LOADING = "Stopped while loading the C compiler. Press Run to start again.";
-
-/**
- * Records, from the first paint, the longest pause of the page's main
- * thread: a timer asks to run every 10 ms, and any longer gap means the
- * thread was busy.
- */
-async function watchMainThread(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const state = { last: performance.now(), longest: 0 };
-    (window as unknown as { mainThread: typeof state }).mainThread = state;
-    setInterval(() => {
-      const now = performance.now();
-      state.longest = Math.max(state.longest, now - state.last - 10);
-      state.last = now;
-    }, 10);
-  });
-}
-
-/** Starts a new measurement and returns the longest pause since the last one. */
-const longestPause = (page: Page): Promise<number> =>
-  page.evaluate(() => {
-    const state = (window as unknown as { mainThread: { last: number; longest: number } })
-      .mainThread;
-    const longest = state.longest;
-    state.longest = 0;
-    return longest;
-  });
 
 interface Typing {
   /** What was typed, one letter per key. */
@@ -233,7 +208,8 @@ test("the editor stays usable while a program runs, and Stop ends the program an
     contentType: "text/plain",
   });
   await expect(editor(page)).toHaveValue(NEVER_ENDS + typing.typed);
-  expect(await text(output(page))).toBe("");
+  // What the program wrote before it was stopped is kept (WEB-07).
+  expect(await text(output(page))).toBe("spinning\n");
   await expect(runButton(page)).toHaveAttribute("aria-disabled", "false");
   await expect(stopButton(page)).toHaveAttribute("aria-disabled", "true");
 

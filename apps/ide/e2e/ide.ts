@@ -68,9 +68,29 @@ export async function openIde(page: Page): Promise<IdePage> {
 }
 
 export const editor = (page: Page): Locator => page.getByLabel("main.c");
+export const stdinBox = (page: Page): Locator => page.getByLabel("Standard input", { exact: true });
 export const status = (page: Page): Locator => page.getByRole("status");
 export const diagnostics = (page: Page): Locator => page.locator("pre.diagnostics");
 export const output = (page: Page): Locator => page.locator("pre.output");
+/**
+ * The program output as the page shows it: one entry per change of stream,
+ * however the output view splits the text into blocks.
+ */
+export const outputSegments = (page: Page): Promise<{ stream: string; text: string }[]> =>
+  output(page)
+    .locator("span.stdout, span.stderr")
+    .evaluateAll((spans: Element[]) => {
+      const segments: { stream: string; text: string }[] = [];
+      for (const span of spans) {
+        const stream = span.getAttribute("class") ?? "";
+        const text = span.textContent;
+        const last = segments[segments.length - 1];
+        if (last !== undefined && last.stream === stream) last.text += text;
+        else segments.push({ stream, text });
+      }
+      return segments;
+    });
+
 export const exitLine = (page: Page): Locator => page.locator("p.exit");
 
 export async function run(page: Page, source?: string): Promise<void> {
@@ -83,3 +103,30 @@ export const text = async (locator: Locator): Promise<string> =>
 
 export const statusLog = (page: Page): Promise<string[]> =>
   page.evaluate(() => (window as unknown as { statusLog: string[] }).statusLog);
+
+/**
+ * Records, from the first paint, the longest pause of the page's main
+ * thread: a timer asks to run every 10 ms, and any longer gap means the
+ * thread was busy.
+ */
+export async function watchMainThread(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const state = { last: performance.now(), longest: 0 };
+    (window as unknown as { mainThread: typeof state }).mainThread = state;
+    setInterval(() => {
+      const now = performance.now();
+      state.longest = Math.max(state.longest, now - state.last - 10);
+      state.last = now;
+    }, 10);
+  });
+}
+
+/** Starts a new measurement and returns the longest pause since the last one. */
+export const longestPause = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const state = (window as unknown as { mainThread: { last: number; longest: number } })
+      .mainThread;
+    const longest = state.longest;
+    state.longest = 0;
+    return longest;
+  });

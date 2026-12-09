@@ -1,0 +1,10 @@
+{
+  "standard": "c17",
+  "source": "main.c",
+  "stdin": "input.txt",
+  "diagnostics": "",
+  "outcome": "exited",
+  "exitCode": 1,
+  "stdout": "1: 12\n2: 30\n4: -2\nSum of 3 numbers: 40\n",
+  "stderr": "line 3: not a whole number: \"forty\"\n"
+}

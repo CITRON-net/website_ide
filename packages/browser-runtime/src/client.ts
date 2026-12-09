@@ -7,10 +7,26 @@
  * A run can be stopped at any stage. Stopping terminates the worker that is
  * busy, which is the only way to interrupt clang or a WebAssembly program, and
  * so releases its memory at once.
+ *
+ * The program reads the standard input given with the run, and its output
+ * reaches the page while it runs, each stream kept up to its limit (WEB-07).
  */
 import type { BundleErrorCode, BundleProgress } from "@klisson/toolchain";
-import type { BuildRequest, CompilerMessage, RunnerMessage, RunRequest } from "./protocol.ts";
-import type { OutputChunk, RunResult } from "./run.ts";
+import type { OutputBatch } from "./forward.ts";
+import type {
+  BuildRequest,
+  CompilerMessage,
+  ProgramEnded,
+  RunnerMessage,
+  RunRequest,
+} from "./protocol.ts";
+import {
+  NO_OUTPUT,
+  streamLimits,
+  type OutputChunk,
+  type StreamCounts,
+  type StreamLimits,
+} from "./streams.ts";
 
 /** The parts of a Worker the runtime uses, so tests can supply their own. */
 export interface WorkerLike {
@@ -30,8 +46,21 @@ export interface BrowserRuntimeOptions {
 }
 
 export interface RunOptions {
+  /**
+   * The program's standard input, given in full before it starts: reading
+   * past its end gives end of file. Empty by default. The caller passes a
+   * copy it no longer changes. Longer than `limits.stdin`, the run is refused.
+   */
+  readonly stdin?: Uint8Array;
+  /** Overrides DEFAULT_STREAM_LIMITS for this run. */
+  readonly limits?: Partial<StreamLimits>;
   /** Called each time the run reaches a stage, and for download progress. */
   readonly onStage?: (stage: RunStage) => void;
+  /**
+   * Called with the program's output while it runs, in the order written:
+   * the kept chunks since the last call (possibly none) and the counts so far.
+   */
+  readonly onOutput?: (batch: OutputBatch) => void;
   /**
    * Aborting it stops the run: the busy worker is terminated and `run`
    * resolves with a "stopped" outcome straight away. A signal that is
@@ -54,7 +83,11 @@ export type RunStageName = RunStage["stage"];
 
 /**
  * How a run ended. Provisional: CORE-05 defines the shared result contract,
- * and WEB-08 adds timeouts and limits.
+ * and WEB-08 adds timeouts and the other limits.
+ *
+ * Whenever the program ran, `output` holds its kept output in the order it was
+ * written and `counts` how many bytes each stream received and kept: a stream
+ * that reached its limit has `written > kept`.
  */
 export type RunOutcome =
   /** The program ended normally, with an exit code. */
@@ -64,6 +97,7 @@ export type RunOutcome =
       /** Compiler warnings, if any. */
       readonly diagnostics: string;
       readonly output: readonly OutputChunk[];
+      readonly counts: StreamCounts;
     }
   /** The program was stopped by a trap or could not start. */
   | {
@@ -71,6 +105,7 @@ export type RunOutcome =
       readonly message: string;
       readonly diagnostics: string;
       readonly output: readonly OutputChunk[];
+      readonly counts: StreamCounts;
     }
   /** The compiler or linker reported errors; nothing ran. */
   | { readonly kind: "build-failed"; readonly diagnostics: string }
@@ -83,11 +118,17 @@ export type RunOutcome =
       readonly retryable: boolean;
     }
   /**
-   * The program was stopped while running. It produced no exit code; its
-   * output is not kept yet, because it arrives only when a program ends
-   * (WEB-07 streams it). `diagnostics` holds the build's warnings.
+   * The program was stopped while running. It produced no exit code.
+   * `output` and `counts` are what reached the page before it was stopped;
+   * `diagnostics` holds the build's warnings.
    */
-  | { readonly kind: "stopped"; readonly during: "running"; readonly diagnostics: string }
+  | {
+      readonly kind: "stopped";
+      readonly during: "running";
+      readonly diagnostics: string;
+      readonly output: readonly OutputChunk[];
+      readonly counts: StreamCounts;
+    }
   /**
    * The run was stopped before its program started: while the toolchain was
    * loading or starting, while compiling, or (`null`) before any stage began.
@@ -103,7 +144,12 @@ type Built = { readonly kind: "built"; readonly diagnostics: string; readonly wa
 /** How the compiler worker's part of a run can end. */
 type BuildEnd = Built | Exclude<RunOutcome, { kind: "exited" | "runtime-failure" | "stopped" }>;
 /** How the runner worker's part of a run can end. */
-type ProgramEnd = RunResult | Extract<RunOutcome, { kind: "failed" }>;
+type ProgramEnd = ProgramEnded | Extract<RunOutcome, { kind: "failed" }>;
+/** What reached the page from the program, kept whether it ended or was stopped. */
+interface Received {
+  readonly output: OutputChunk[];
+  counts: StreamCounts;
+}
 /** The stages the compiler worker reports. */
 type BuildStage = Exclude<RunStage, { stage: "running" }>;
 
@@ -149,13 +195,23 @@ export class BrowserRuntime {
   }
 
   /**
-   * Builds `source`, the bytes of main.c, as strict C17 and runs it. The
-   * caller passes a copy it no longer changes: edits made during the run do
-   * not affect it. One run at a time; `options.signal` stops it.
+   * Builds `source`, the bytes of main.c, as strict C17 and runs it with
+   * `options.stdin`. The caller passes copies it no longer changes: edits
+   * made during the run do not affect it. One run at a time;
+   * `options.signal` stops it.
+   *
+   * Rejects with a RangeError, before anything starts, for an invalid limit
+   * or a standard input longer than its limit.
    */
   async run(source: Uint8Array, options: RunOptions = {}): Promise<RunOutcome> {
     if (this.#stop !== null) throw new Error("Klisson runtime: a run is already in progress.");
-    const { onStage = noop, signal } = options;
+    const { onStage = noop, onOutput = noop, signal, stdin = new Uint8Array(0) } = options;
+    const limits = streamLimits(options.limits);
+    if (stdin.length > limits.stdin) {
+      throw new RangeError(
+        `Klisson runtime: the standard input is ${String(stdin.length)} bytes, more than the ${String(limits.stdin)}-byte limit.`,
+      );
+    }
     // The run's own controller, so that dispose() can stop it too.
     const stop = new AbortController();
     const forward = (): void => {
@@ -174,12 +230,24 @@ export class BrowserRuntime {
       if (built === STOPPED) return { kind: "stopped", during };
       if (built.kind !== "built") return built;
       onStage({ stage: "running" });
-      const ran = await this.#runProgram(runId, built.wasm, stop.signal);
+      const received: Received = { output: [], counts: NO_OUTPUT };
+      const ran = await this.#runProgram(
+        runId,
+        { kind: "run", runId, wasm: built.wasm, stdin, limits },
+        stop.signal,
+        (batch) => {
+          received.output.push(...batch.chunks);
+          received.counts = batch.counts;
+          onOutput(batch);
+        },
+      );
+      const { diagnostics } = built;
       if (ran === STOPPED) {
-        return { kind: "stopped", during: "running", diagnostics: built.diagnostics };
+        return { kind: "stopped", during: "running", diagnostics, ...received };
       }
       if (ran.kind === "failed") return ran;
-      return { ...ran, diagnostics: built.diagnostics };
+      // The program's final counts include writes past a limit made after the last batch.
+      return { ...ran, diagnostics, output: received.output };
     } finally {
       signal?.removeEventListener("abort", forward);
       this.#stop = null;
@@ -261,7 +329,12 @@ export class BrowserRuntime {
     );
   }
 
-  #runProgram(runId: number, wasm: Uint8Array, signal: AbortSignal): Promise<ProgramEnd | Stopped> {
+  #runProgram(
+    runId: number,
+    request: RunRequest,
+    signal: AbortSignal,
+    onOutput: (batch: OutputBatch) => void,
+  ): Promise<ProgramEnd | Stopped> {
     if (signal.aborted) return Promise.resolve(STOPPED);
     const runner = this.#createRunnerWorker();
     const end = (): void => {
@@ -271,13 +344,18 @@ export class BrowserRuntime {
     return phase<ProgramEnd>(runner, signal, end, (settle) => {
       runner.onmessage = (event) => {
         const message = event.data as RunnerMessage;
-        if (message.runId === runId) settle(message.result);
+        if (message.runId !== runId) return;
+        if (message.kind === "output") {
+          onOutput({ chunks: message.chunks, counts: message.counts });
+        } else {
+          settle(message.result);
+        }
       };
       runner.onerror = (event) => {
         event.preventDefault();
         settle({ kind: "failed", message: workerError(event, "program runner") });
       };
-      runner.postMessage({ kind: "run", runId, wasm } satisfies RunRequest);
+      runner.postMessage(request);
     }).finally(end);
   }
 }

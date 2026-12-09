@@ -23,6 +23,7 @@ import {
   LATER_RUN,
   openIde,
   output,
+  outputSegments,
   READY,
   run,
   status,
@@ -32,14 +33,6 @@ import {
 
 /** The chunk built from @yowasp/clang's gen/bundle.js, imported by the compiler worker. */
 const TOOLCHAIN_CHUNK = /^\/assets\/bundle-[\w-]+\.js$/;
-
-/** The program output as the page shows it: one entry per stream change. */
-const outputSegments = (page: Page): Promise<{ stream: string; text: string }[]> =>
-  output(page)
-    .locator("span")
-    .evaluateAll((spans) =>
-      spans.map((span) => ({ stream: span.getAttribute("class") ?? "", text: span.textContent })),
-    );
 
 /** How the page draws the first piece of a stream's output. */
 const streamStyle = (page: Page, stream: string): Promise<{ color: string; fontStyle: string }> =>

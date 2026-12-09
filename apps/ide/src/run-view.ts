@@ -1,16 +1,35 @@
 /**
  * What the page says about a run, in words (handbook, "Interface design":
  * show downloading, compiling, running, stopped and finished states in words). Kept
- * apart from React so it can be tested on its own.
+ * apart from React so it can be tested on its own, and so that every sentence
+ * the page shows about a run is in one place, ready for translation.
  */
-import type { BundleProgress, OutputChunk, RunOutcome, RunStage } from "@klisson/browser-runtime";
+import {
+  isCut,
+  type BundleProgress,
+  type OutputChunk,
+  type OutputStream,
+  type RunOutcome,
+  type RunStage,
+  type StreamCounts,
+} from "@klisson/browser-runtime";
 
 export type RunView =
   | { readonly kind: "idle" }
   | { readonly kind: "running"; readonly stage: RunStage | null }
-  | { readonly kind: "done"; readonly outcome: RunOutcome };
+  | { readonly kind: "done"; readonly outcome: RunOutcome }
+  /** Run was pressed with a standard input over its limit; nothing started. */
+  | { readonly kind: "input-too-large"; readonly bytes: number; readonly limit: number };
 
 const megabytes = (bytes: number): string => (bytes / 1e6).toFixed(1);
+
+/** A size for people: "1 byte", "512 bytes", "12.3 kB", "1.0 MB". */
+export function sizeText(bytes: number): string {
+  if (bytes === 1) return "1 byte";
+  if (bytes < 1000) return `${String(bytes)} bytes`;
+  if (bytes < 1e6) return `${(bytes / 1e3).toFixed(1)} kB`;
+  return `${megabytes(bytes)} MB`;
+}
 
 /**
  * The status line. Screen readers announce it, so it changes only when the
@@ -24,6 +43,8 @@ export function statusText(view: RunView): string {
       return view.stage === null ? "Starting" : stageText(view.stage);
     case "done":
       return outcomeText(view.outcome);
+    case "input-too-large":
+      return `The standard input is ${sizeText(view.bytes)}, more than the ${sizeText(view.limit)} limit. Shorten it and press Run again.`;
   }
 }
 
@@ -118,22 +139,174 @@ export interface OutputSegment {
 
 /**
  * Program output as text, one segment per change of stream, in the order the
- * program wrote it. Each stream is decoded as UTF-8 on its own, so a
- * character split across two writes is kept whole; invalid bytes show as U+FFFD.
+ * program wrote it, decoded as the output arrives: `append` decodes only the
+ * new chunks, so showing output while a program runs costs what is new, not
+ * everything so far. Each stream is decoded as UTF-8 on its own, so a
+ * character split across two writes is kept whole; invalid bytes show as
+ * U+FFFD.
+ *
+ * Until `end`, a character still incomplete at the end of a stream is left
+ * out until its last bytes arrive, instead of showing as U+FFFD.
  */
-export function outputSegments(output: readonly OutputChunk[]): OutputSegment[] {
-  const decoders = { stdout: new TextDecoder(), stderr: new TextDecoder() };
-  const segments: { stream: OutputChunk["stream"]; text: string }[] = [];
-  const append = (stream: OutputChunk["stream"], text: string): void => {
-    if (text.length === 0) return;
-    const last = segments.at(-1);
-    if (last?.stream === stream) last.text += text;
-    else segments.push({ stream, text });
-  };
-  for (const chunk of output) {
-    append(chunk.stream, decoders[chunk.stream].decode(chunk.bytes, { stream: true }));
+export class OutputText {
+  readonly #decoders = { stdout: new TextDecoder(), stderr: new TextDecoder() };
+  readonly #segments: { stream: OutputStream; text: string }[] = [];
+
+  append(chunks: readonly OutputChunk[]): this {
+    for (const chunk of chunks) {
+      this.#add(chunk.stream, this.#decoders[chunk.stream].decode(chunk.bytes, { stream: true }));
+    }
+    return this;
   }
-  append("stdout", decoders.stdout.decode());
-  append("stderr", decoders.stderr.decode());
-  return segments;
+
+  /** The output is complete: shows what is left of an incomplete character as U+FFFD. */
+  end(): this {
+    this.#add("stdout", this.#decoders.stdout.decode());
+    this.#add("stderr", this.#decoders.stderr.decode());
+    return this;
+  }
+
+  /** The segments so far, as a new array that later appends do not change. */
+  segments(): OutputSegment[] {
+    return this.#segments.map((segment) => ({ ...segment }));
+  }
+
+  #add(stream: OutputStream, text: string): void {
+    if (text.length === 0) return;
+    const last = this.#segments.at(-1);
+    if (last?.stream === stream) last.text += text;
+    else this.#segments.push({ stream, text });
+  }
+}
+
+/** All of `output` as segments; see OutputText. `ended` false leaves an incomplete last character out. */
+export function outputSegments(output: readonly OutputChunk[], ended = true): OutputSegment[] {
+  const text = new OutputText().append(output);
+  if (ended) text.end();
+  return text.segments();
+}
+
+/** A group of whole lines of output, drawn as one block of the output view. */
+export interface OutputBlock {
+  readonly segments: readonly OutputSegment[];
+}
+
+/**
+ * Splits the output into blocks of at most `maxLines` lines and `maxChars`
+ * characters, in order, without changing the text. A block ends after a
+ * newline, so blocks stacked one under the other look exactly like the text
+ * in one piece; only a line longer than `maxChars` is cut, between two
+ * characters.
+ *
+ * The output view lets the browser skip the layout of blocks out of sight,
+ * so a megabyte of output costs a few milliseconds to draw instead of
+ * hundreds (measured in Chromium, Firefox and WebKit, WEB-07).
+ */
+export function outputBlocks(
+  segments: readonly OutputSegment[],
+  maxChars = 4096,
+  maxLines = 64,
+): OutputBlock[] {
+  const blocks: OutputBlock[] = [];
+  let current: OutputSegment[] = [];
+  let chars = 0;
+  let lines = 0;
+  const add = (stream: OutputStream, piece: string, newlines: number): void => {
+    const last = current.at(-1);
+    if (last?.stream === stream) current[current.length - 1] = { stream, text: last.text + piece };
+    else current.push({ stream, text: piece });
+    chars += piece.length;
+    lines += newlines;
+  };
+  const close = (): void => {
+    if (current.length > 0) blocks.push({ segments: current });
+    current = [];
+    chars = 0;
+    lines = 0;
+  };
+  for (const { stream, text } of segments) {
+    let start = 0;
+    while (start < text.length) {
+      // Look at what still fits in this block, noting the last newline in it.
+      const window = Math.min(text.length, start + maxChars - chars);
+      let afterNewline = -1;
+      let newlines = 0;
+      for (let index = start; index < window && lines + newlines < maxLines; index++) {
+        if (text.charCodeAt(index) === 10) {
+          newlines += 1;
+          afterNewline = index + 1;
+        }
+      }
+      if (lines + newlines < maxLines && chars + (window - start) < maxChars) {
+        // The rest of this segment fits, and the block has room for more.
+        add(stream, text.slice(start, window), newlines);
+        start = window;
+      } else if (afterNewline !== -1) {
+        // Full: end the block after the last whole line that fits.
+        add(stream, text.slice(start, afterNewline), newlines);
+        start = afterNewline;
+        close();
+      } else if (lines > 0) {
+        // The line in progress does not fit: move its start to a new block.
+        const tail = takeUnfinishedLine(current);
+        close();
+        for (const segment of tail) add(segment.stream, segment.text, 0);
+      } else {
+        // One line longer than a block: cut it, keeping a surrogate pair whole.
+        let cut = window;
+        const before = text.charCodeAt(cut - 1);
+        if (cut < text.length && cut - 1 > start && before >= 0xd800 && before <= 0xdbff) cut -= 1;
+        add(stream, text.slice(start, cut), 0);
+        start = cut;
+        close();
+      }
+    }
+  }
+  close();
+  return blocks;
+}
+
+/**
+ * Removes from `segments` the text after their last newline, and returns it.
+ * `segments` must contain a newline.
+ */
+function takeUnfinishedLine(segments: OutputSegment[]): OutputSegment[] {
+  const tail: OutputSegment[] = [];
+  for (;;) {
+    const last = segments.pop();
+    if (last === undefined) throw new Error("no newline in the block");
+    const newline = last.text.lastIndexOf("\n");
+    if (newline === -1) {
+      tail.unshift(last);
+      continue;
+    }
+    if (newline < last.text.length - 1) {
+      tail.unshift({ stream: last.stream, text: last.text.slice(newline + 1) });
+    }
+    segments.push({ stream: last.stream, text: last.text.slice(0, newline + 1) });
+    return tail;
+  }
+}
+
+/** The standard input box's label and the sentence under it. */
+export const STDIN_LABEL = "Standard input";
+export const STDIN_HINT =
+  "Given to the program when it starts, as if typed in advance. Reading past the end gives end of file (EOF).";
+
+const STREAM_NAMES: Record<OutputStream, string> = {
+  stdout: "Standard output",
+  stderr: "Standard error",
+};
+
+/**
+ * One sentence for each stream that reached its limit, saying how much was
+ * kept and how much more the program wrote; none when nothing was cut.
+ */
+export function cutNotices(counts: StreamCounts): string[] {
+  return (["stdout", "stderr"] as const)
+    .filter((stream) => isCut(counts, stream))
+    .map((stream) => {
+      const { written, kept } = counts[stream];
+      return `${STREAM_NAMES[stream]} reached its limit: the first ${sizeText(kept)} are shown, the remaining ${sizeText(written - kept)} were not kept.`;
+    });
 }

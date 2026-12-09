@@ -21,5 +21,18 @@ export {
   PROGRAM_NAME,
   SOURCE_FILE,
 } from "./profile.ts";
-export { describeError, runProgram, type OutputChunk, type RunResult } from "./run.ts";
+export { describeError, runProgram, type ProgramOptions, type RunResult } from "./run.ts";
+export {
+  DEFAULT_STREAM_LIMITS,
+  isCut,
+  MAX_STREAM_LIMIT,
+  NO_OUTPUT,
+  streamLimits,
+  type OutputChunk,
+  type OutputStream,
+  type StreamCount,
+  type StreamCounts,
+  type StreamLimits,
+} from "./streams.ts";
+export { DEFAULT_FORWARD_POLICY, type ForwardPolicy, type OutputBatch } from "./forward.ts";
 export type { BundleErrorCode, BundleProgress } from "@klisson/toolchain";
