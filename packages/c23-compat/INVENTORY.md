@@ -78,24 +78,24 @@ Toolchain: @yowasp/clang 21.1.4-3 (clang version 21.1.4 (https://github.com/YoWA
 | `<wchar.h>` | wcsstr keeps const | missing | missing |  | REL-01d |
 | `<wchar.h>` | wmemchr keeps const | missing | missing |  | REL-01d |
 | `<wchar.h>` | \_\_STDC\_VERSION\_WCHAR\_H\_\_ | missing | missing |  | REL-01d |
-| `<math.h>` | acospi | missing | missing |  | REL-01c |
-| `<math.h>` | asinpi | missing | missing |  | REL-01c |
-| `<math.h>` | atanpi | missing | missing |  | REL-01c |
-| `<math.h>` | atan2pi | missing | missing |  | REL-01c |
-| `<math.h>` | cospi | missing | missing |  | REL-01c |
-| `<math.h>` | sinpi | missing | missing |  | REL-01c |
-| `<math.h>` | tanpi | missing | missing |  | REL-01c |
-| `<math.h>` | exp10 | hidden | hidden |  | REL-01c |
-| `<math.h>` | exp10m1 | missing | missing |  | REL-01c |
-| `<math.h>` | exp2m1 | missing | missing |  | REL-01c |
-| `<math.h>` | log10p1 | missing | missing |  | REL-01c |
-| `<math.h>` | log2p1 | missing | missing |  | REL-01c |
-| `<math.h>` | logp1 | missing | missing |  | REL-01c |
-| `<math.h>` | compoundn | missing | missing |  | REL-01c |
-| `<math.h>` | pown | missing | missing |  | REL-01c |
-| `<math.h>` | powr | missing | missing |  | REL-01c |
-| `<math.h>` | rootn | missing | missing |  | REL-01c |
-| `<math.h>` | rsqrt | missing | missing |  | REL-01c |
+| `<math.h>` | acospi | missing | provided | [math-pi](units/math-pi) | REL-01c |
+| `<math.h>` | asinpi | missing | provided | [math-pi](units/math-pi) | REL-01c |
+| `<math.h>` | atanpi | missing | provided | [math-pi](units/math-pi) | REL-01c |
+| `<math.h>` | atan2pi | missing | provided | [math-pi](units/math-pi) | REL-01c |
+| `<math.h>` | cospi | missing | provided | [math-pi](units/math-pi) | REL-01c |
+| `<math.h>` | sinpi | missing | provided | [math-pi](units/math-pi) | REL-01c |
+| `<math.h>` | tanpi | missing | provided | [math-pi](units/math-pi) | REL-01c |
+| `<math.h>` | exp10 | hidden | provided | [math-exp-log-pow](units/math-exp-log-pow) | REL-01c |
+| `<math.h>` | exp10m1 | missing | provided | [math-exp-log-pow](units/math-exp-log-pow) | REL-01c |
+| `<math.h>` | exp2m1 | missing | provided | [math-exp-log-pow](units/math-exp-log-pow) | REL-01c |
+| `<math.h>` | log10p1 | missing | provided | [math-exp-log-pow](units/math-exp-log-pow) | REL-01c |
+| `<math.h>` | log2p1 | missing | provided | [math-exp-log-pow](units/math-exp-log-pow) | REL-01c |
+| `<math.h>` | logp1 | missing | provided | [math-exp-log-pow](units/math-exp-log-pow) | REL-01c |
+| `<math.h>` | compoundn | missing | provided | [math-exp-log-pow](units/math-exp-log-pow) | REL-01c |
+| `<math.h>` | pown | missing | provided | [math-exp-log-pow](units/math-exp-log-pow) | REL-01c |
+| `<math.h>` | powr | missing | provided | [math-exp-log-pow](units/math-exp-log-pow) | REL-01c |
+| `<math.h>` | rootn | missing | provided | [math-exp-log-pow](units/math-exp-log-pow) | REL-01c |
+| `<math.h>` | rsqrt | missing | provided | [math-exp-log-pow](units/math-exp-log-pow) | REL-01c |
 | `<math.h>` | roundeven | missing | provided | [math-rounding](units/math-rounding) | REL-01c |
 | `<math.h>` | fromfp | missing | provided | [math-rounding](units/math-rounding) | REL-01c |
 | `<math.h>` | ufromfp | missing | provided | [math-rounding](units/math-rounding) | REL-01c |
@@ -118,16 +118,17 @@ Toolchain: @yowasp/clang 21.1.4-3 (clang version 21.1.4 (https://github.com/YoWA
 | `<math.h>` | getpayload | missing | missing |  | optional |
 | `<math.h>` | setpayload | missing | missing |  | optional |
 | `<math.h>` | setpayloadsig | missing | missing |  | optional |
-| `<math.h>` | fadd, faddl, daddl | missing | missing |  | REL-01c |
-| `<math.h>` | fsub, fsubl, dsubl | missing | missing |  | REL-01c |
-| `<math.h>` | fmul, fmull, dmull | missing | missing |  | REL-01c |
-| `<math.h>` | fdiv, fdivl, ddivl | missing | missing |  | REL-01c |
-| `<math.h>` | ffma, ffmal, dfmal | missing | missing |  | REL-01c |
-| `<math.h>` | fsqrt, fsqrtl, dsqrtl | missing | missing |  | REL-01c |
+| `<math.h>` | fadd, faddl, daddl | missing | provided | [math-narrowing](units/math-narrowing) | REL-01c |
+| `<math.h>` | fsub, fsubl, dsubl | missing | provided | [math-narrowing](units/math-narrowing) | REL-01c |
+| `<math.h>` | fmul, fmull, dmull | missing | provided | [math-narrowing](units/math-narrowing) | REL-01c |
+| `<math.h>` | fdiv, fdivl, ddivl | missing | provided | [math-narrowing](units/math-narrowing) | REL-01c |
+| `<math.h>` | ffma, ffmal, dfmal | missing | provided | [math-narrowing](units/math-narrowing) | REL-01c |
+| `<math.h>` | fsqrt, fsqrtl, dsqrtl | missing | provided | [math-narrowing](units/math-narrowing) | REL-01c |
 | `<math.h>` | iscanonical, issignaling, issubnormal, iszero | missing | provided | [math-ieee-bits](units/math-ieee-bits) | REL-01c |
+| `<math.h>` | iseqsig | missing | provided | [math-iseqsig](units/math-iseqsig) | REL-01c |
 | `<math.h>` | FP\_INT\_\* rounding macros | missing | provided | [math-rounding](units/math-rounding) | REL-01c |
 | `<math.h>` | FP\_LLOGB0, FP\_LLOGBNAN | missing | provided | [math-ieee-bits](units/math-ieee-bits) | REL-01c |
-| `<tgmath.h>` | type-generic macros for the C23 \<math.h\> functions | missing | missing |  | REL-01c |
+| `<tgmath.h>` | type-generic macros for the C23 \<math.h\> functions | missing | provided | [tgmath-c23](units/tgmath-c23) | REL-01c |
 | `<math.h>` | \_\_STDC\_VERSION\_MATH\_H\_\_ | missing | missing |  | REL-01c |
 | `<tgmath.h>` | \_\_STDC\_VERSION\_TGMATH\_H\_\_ | missing | missing |  | REL-01c |
 | `<fenv.h>` | fesetexcept, fetestexceptflag | missing | missing |  | REL-01d |
