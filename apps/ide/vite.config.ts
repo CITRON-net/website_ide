@@ -32,7 +32,7 @@ const contentSecurityPolicy = (): Plugin => ({
   ],
 });
 
-export default defineConfig({
+const ide = defineConfig({
   plugins: [
     react(),
     // The compiler worker loads @yowasp/clang from the verified bundle only,
@@ -45,3 +45,10 @@ export default defineConfig({
   optimizeDeps: { exclude: ["@yowasp/clang"] },
   worker: { format: "es", plugins: () => [yowaspAssets()] },
 });
+
+// IDE-01 design study. Normal builds still have just one entry point.
+export default defineConfig(({ mode }) =>
+  mode === "studio"
+    ? { ...ide, build: { outDir: "dist/studio", rolldownOptions: { input: "studio.html" } } }
+    : ide,
+);
